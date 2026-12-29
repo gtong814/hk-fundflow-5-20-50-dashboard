@@ -112,6 +112,8 @@ def to_millions(val) -> float:
         return 0.0
     if abs(v) >= 1_000_000:
         return round(v / 1_000_000, 2)
+    if abs(v) >= 100_000:
+        return round(v / 1_000_000, 2)
     if abs(v) >= 50_000:
         return round(v / 1_000, 2)
     return round(v, 2)
@@ -332,7 +334,10 @@ def main() -> None:
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     OUT_DATA.write_text(text, encoding="utf-8")
     OUT_DOCS.write_text(text, encoding="utf-8")
-    print(f"Wrote {len(rows)} rows (latest_map={len(latest_map)}, hist_rows={len(hist_df)}) -> {OUT_DATA} & {OUT_DOCS}")
+    print(
+        f"Wrote {len(rows)} rows (latest_map={len(latest_map)}, hist_rows={len(hist_df)}, "
+        f"ccass_hist={len(ccass_hist_map)}, north_hist={len(north_hist_map)}) -> {OUT_DATA} & {OUT_DOCS}"
+    )
 
 
 if __name__ == "__main__":
