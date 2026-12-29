@@ -7,11 +7,11 @@
       "sector": "黃金/資源",
       "price": 24.54,
       "north_5d": -2.34,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -2.34,
+      "north_50d": -2.34,
       "ccass_5d": 5.12,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 5.12,
+      "ccass_50d": 5.12
     },
     {
       "code": "06693",
@@ -19,11 +19,11 @@
       "sector": "黃金/資源",
       "price": 28.8,
       "north_5d": -376.86,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -376.86,
+      "north_50d": -376.86,
       "ccass_5d": -1.3,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": -1.3,
+      "ccass_50d": -1.3
     },
     {
       "code": "02800",
@@ -43,11 +43,11 @@
       "sector": "科技互聯網",
       "price": 351.2,
       "north_5d": -1.65,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -1.65,
+      "north_50d": -1.65,
       "ccass_5d": 4.4,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 4.4,
+      "ccass_50d": 4.4
     },
     {
       "code": "02276",
@@ -55,11 +55,11 @@
       "sector": "光學/科技",
       "price": 34.06,
       "north_5d": 162.25,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 162.25,
+      "north_50d": 162.25,
       "ccass_5d": 259.32,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 259.32,
+      "ccass_50d": 259.32
     },
     {
       "code": "09988",
@@ -67,17 +67,17 @@
       "sector": "科技互聯網",
       "price": 82.0,
       "north_5d": -4.63,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -4.63,
+      "north_50d": -4.63,
       "ccass_5d": 10.93,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 10.93,
+      "ccass_50d": 10.93
     },
     {
       "code": "06160",
       "name": "百濟神州",
       "sector": "生科醫藥 (HSBIO)",
-      "price": 0.0,
+      "price": 274.4,
       "north_5d": 0.0,
       "north_20d": 0.0,
       "north_50d": 0.0,
@@ -127,11 +127,11 @@
       "sector": "生科醫藥 (HSBIO)",
       "price": 7.95,
       "north_5d": 6.19,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 6.19,
+      "north_50d": 6.19,
       "ccass_5d": 8.36,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 8.36,
+      "ccass_50d": 8.36
     },
     {
       "code": "01177",
@@ -139,11 +139,11 @@
       "sector": "生科醫藥 (HSBIO)",
       "price": 6.03,
       "north_5d": 8.8,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 8.8,
+      "north_50d": 8.8,
       "ccass_5d": 13.46,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 13.46,
+      "ccass_50d": 13.46
     },
     {
       "code": "03692",
@@ -151,11 +151,11 @@
       "sector": "生科醫藥 (HSBIO)",
       "price": 32.64,
       "north_5d": 1.74,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 1.74,
+      "north_50d": 1.74,
       "ccass_5d": -2.83,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": -2.83,
+      "ccass_50d": -2.83
     },
     {
       "code": "01548",
@@ -343,11 +343,11 @@
       "sector": "生科醫藥 (HSBIO)",
       "price": 2.71,
       "north_5d": 7.21,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 7.21,
+      "north_50d": 7.21,
       "ccass_5d": 11.32,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 11.32,
+      "ccass_50d": 11.32
     },
     {
       "code": "03320",
@@ -439,11 +439,11 @@
       "sector": "本體",
       "price": 72.9,
       "north_5d": 1.51,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 1.51,
+      "north_50d": 1.51,
       "ccass_5d": 2.3,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 2.3,
+      "ccass_50d": 2.3
     },
     {
       "code": "02432",
@@ -559,11 +559,11 @@
       "sector": "零部件",
       "price": 14.01,
       "north_5d": 364.67,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 364.67,
+      "north_50d": 364.67,
       "ccass_5d": 692.21,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 692.21,
+      "ccass_50d": 692.21
     },
     {
       "code": "00425",
@@ -571,11 +571,11 @@
       "sector": "零部件",
       "price": 25.1,
       "north_5d": 679.15,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 679.15,
+      "north_50d": 679.15,
       "ccass_5d": 1.34,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 1.34,
+      "ccass_50d": 1.34
     },
     {
       "code": "00558",
@@ -703,11 +703,11 @@
       "sector": "AI晶片",
       "price": 3.53,
       "north_5d": 20.87,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 20.87,
+      "north_50d": 20.87,
       "ccass_5d": 29.09,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 29.09,
+      "ccass_50d": 29.09
     },
     {
       "code": "02533",
@@ -727,11 +727,11 @@
       "sector": "AI晶片",
       "price": 0.94,
       "north_5d": -22.43,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -22.43,
+      "north_50d": -22.43,
       "ccass_5d": 50.0,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 50.0,
+      "ccass_50d": 50.0
     },
     {
       "code": "00068",
@@ -739,11 +739,11 @@
       "sector": "AI晶片",
       "price": 3.21,
       "north_5d": -5.4,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -5.4,
+      "north_50d": -5.4,
       "ccass_5d": 17.55,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 17.55,
+      "ccass_50d": 17.55
     },
     {
       "code": "02121",
@@ -847,11 +847,11 @@
       "sector": "自動化",
       "price": 18.03,
       "north_5d": -409.1,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -409.1,
+      "north_50d": -409.1,
       "ccass_5d": 903.2,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 903.2,
+      "ccass_50d": 903.2
     },
     {
       "code": "09868",
@@ -859,11 +859,11 @@
       "sector": "跨界生態",
       "price": 36.28,
       "north_5d": 2.33,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 2.33,
+      "north_50d": 2.33,
       "ccass_5d": 4.58,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 4.58,
+      "ccass_50d": 4.58
     },
     {
       "code": "01810",
@@ -871,11 +871,11 @@
       "sector": "跨界生態",
       "price": 24.2,
       "north_5d": -6.45,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -6.45,
+      "north_50d": -6.45,
       "ccass_5d": 16.85,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 16.85,
+      "ccass_50d": 16.85
     },
     {
       "code": "02015",
@@ -883,11 +883,11 @@
       "sector": "跨界生態",
       "price": 47.28,
       "north_5d": 1.14,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 1.14,
+      "north_50d": 1.14,
       "ccass_5d": 2.21,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 2.21,
+      "ccass_50d": 2.21
     },
     {
       "code": "00175",
@@ -895,11 +895,11 @@
       "sector": "跨界生態",
       "price": 14.44,
       "north_5d": 5.18,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 5.18,
+      "north_50d": 5.18,
       "ccass_5d": 9.37,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 9.37,
+      "ccass_50d": 9.37
     },
     {
       "code": "01211",
@@ -907,11 +907,11 @@
       "sector": "跨界生態",
       "price": 55.95,
       "north_5d": -1.36,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -1.36,
+      "north_50d": -1.36,
       "ccass_5d": 3.36,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 3.36,
+      "ccass_50d": 3.36
     },
     {
       "code": "00697",
@@ -919,11 +919,11 @@
       "sector": "跨界生態",
       "price": 1.39,
       "north_5d": 1.97,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": 1.97,
+      "north_50d": 1.97,
       "ccass_5d": -2.77,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": -2.77,
+      "ccass_50d": -2.77
     },
     {
       "code": "00992",
@@ -931,11 +931,11 @@
       "sector": "跨界生態",
       "price": 19.84,
       "north_5d": -4.42,
-      "north_20d": 0.0,
-      "north_50d": 0.0,
+      "north_20d": -4.42,
+      "north_50d": -4.42,
       "ccass_5d": 9.73,
-      "ccass_20d": 0.0,
-      "ccass_50d": 0.0
+      "ccass_20d": 9.73,
+      "ccass_50d": 9.73
     }
   ]
 }
