@@ -2,6 +2,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
 from pathlib import Path
+import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
@@ -12,6 +13,7 @@ OUT_DOCS = ROOT / "docs" / "fundflow_5_20_50.json"
 
 REMOTE_LATEST_JSON = "https://raw.githubusercontent.com/gtong814/hk-ccass-dashboard2/main/data/latest.json"
 REMOTE_CCASS_RAW_BASE = "https://raw.githubusercontent.com/gtong814/hk-ccass-alert/main/data"
+REMOTE_HISTORY_CSV = f"{REMOTE_CCASS_RAW_BASE}/ccass_history.csv"
 SOUTH_SEATS = {"A00003", "A00004"}
 
 RAW_WATCHLIST = [
@@ -66,6 +68,8 @@ def to_millions(val):
     if val is None or val == "":
         return None
     v = float(val)
+    if np.isnan(v) or np.isinf(v):
+        return None
     if abs(v) >= 1_000_000:
         return round(v / 1_000_000, 2)
     if abs(v) >= 10_000:
@@ -81,7 +85,16 @@ def fetch_prices(codes: list[str]) -> dict[str, float]:
         if not tickers:
             continue
         try:
-            df = yf.download(tickers, period="5d", interval="1d", progress=False, auto_adjust=True, threads=True)
+            df = yf.download(
+                tickers,
+                period="5d",
+                interval="1d",
+                progress=False,
+                auto_adjust=True,
+                threads=True,
+            )
+            if df is None or df.empty:
+                continue
             close = df["Close"] if "Close" in df else df
             if isinstance(close, pd.Series):
                 s = close.dropna()
@@ -137,6 +150,53 @@ def parse_ccass_df(df: pd.DataFrame) -> tuple[dict[str, float], dict[str, float]
     return hold_map, chg_map, last_date
 
 
+def load_history_windows() -> dict[str, dict[str, float | None]]:
+    """從 ccass_history.csv 計算 5D/20D/50D 持股變化（股數），若遠端無檔則回傳空字典。"""
+    hdf = fetch_csv_text(REMOTE_HISTORY_CSV)
+    if hdf.empty:
+        return {}
+    code_col = next((c for c in ["code", "stock_code", "ticker"] if c in hdf.columns), None)
+    date_col = next((c for c in ["date", "最後持股"] if c in hdf.columns), None)
+    seat_col = next((c for c in ["participant_id", "seat", "中央結算系統編號"] if c in hdf.columns), None)
+    hold_col = next((c for c in ["holdings", "持股", "shares"] if c in hdf.columns), None)
+    if not all([code_col, date_col, seat_col, hold_col]):
+        return {}
+
+    work = hdf.copy()
+    work["_code"] = work[code_col].map(norm_code)
+    work["_seat"] = work[seat_col].astype(str).str.strip().str.upper()
+    work["_hold"] = pd.to_numeric(work[hold_col], errors="coerce").fillna(0.0)
+    work["_date"] = pd.to_datetime(work[date_col], errors="coerce")
+    work = work.dropna(subset=["_date"]).sort_values("_date")
+
+    result: dict[str, dict[str, float | None]] = {}
+    for code, g in work.groupby("_code"):
+        dates = sorted(g["_date"].unique())
+        if len(dates) < 2:
+            continue
+
+        def diff_for_window(days: int) -> tuple[float, float]:
+            latest_d = dates[-1]
+            target_d = latest_d - pd.Timedelta(days=days)
+            candidates = [d for d in dates if d <= target_d]
+            base_d = candidates[-1] if candidates else dates[0]
+            cur = g[g["_date"] == latest_d].groupby("_seat")["_hold"].sum()
+            prev = g[g["_date"] == base_d].groupby("_seat")["_hold"].sum()
+            seats = set(cur.index) | set(prev.index)
+            tot = sum(float(cur.get(s, 0.0) - prev.get(s, 0.0)) for s in seats)
+            south = sum(float(cur.get(s, 0.0) - prev.get(s, 0.0)) for s in SOUTH_SEATS)
+            return south, tot
+
+        n5, c5 = diff_for_window(7)
+        n20, c20 = diff_for_window(28)
+        n50, c50 = diff_for_window(70)
+        result[code] = {
+            "north_5d_sh": n5, "north_20d_sh": n20, "north_50d_sh": n50,
+            "ccass_5d_sh": c5, "ccass_20d_sh": c20, "ccass_50d_sh": c50,
+        }
+    return result
+
+
 def fetch_stock_ccass_pair(code: str, price: float | None):
     d_url = f"{REMOTE_CCASS_RAW_BASE}/{code}_daily.csv"
     p_url = f"{REMOTE_CCASS_RAW_BASE}/{code}_prev.csv"
@@ -149,7 +209,6 @@ def fetch_stock_ccass_pair(code: str, price: float | None):
     p_hold, _, _ = parse_ccass_df(pdf)
     px = float(price) if price and price > 0 else 0.0
 
-    # 優先用 daily - prev 持股差；若 prev 缺失則退回 daily 內建「變動」欄
     if p_hold:
         all_seats = set(d_hold) | set(p_hold)
         total_diff_shares = sum(d_hold.get(s, 0.0) - p_hold.get(s, 0.0) for s in all_seats)
@@ -175,6 +234,7 @@ def main():
         for it in (latest_json.get("rows") or latest_json.get("stocks") or [])
         if norm_code(it.get("code", ""))
     }
+    history_windows = load_history_windows()
 
     ccass_pair_map: dict[str, tuple[float | None, float | None, str]] = {}
     with ThreadPoolExecutor(max_workers=10) as ex:
@@ -190,6 +250,7 @@ def main():
         code = norm_code(raw_c)
         lj = latest_map.get(code, {})
         price = prices.get(code) or lj.get("price")
+        px = float(price) if price is not None and float(price) > 0 else None
 
         n_pair, c_pair, d_pair = ccass_pair_map.get(code, (None, None, ""))
         if d_pair and d_pair > latest_date:
@@ -203,17 +264,23 @@ def main():
             n5 = to_millions(lj.get("southNet"))
             c5 = to_millions(lj.get("instNet")) if lj.get("instNet") is not None else n5
 
+        hw = history_windows.get(code, {})
+        n20 = round(float(hw["north_20d_sh"]) * px / 1e6, 2) if (px and hw.get("north_20d_sh") is not None) else None
+        n50 = round(float(hw["north_50d_sh"]) * px / 1e6, 2) if (px and hw.get("north_50d_sh") is not None) else None
+        c20 = round(float(hw["ccass_20d_sh"]) * px / 1e6, 2) if (px and hw.get("ccass_20d_sh") is not None) else None
+        c50 = round(float(hw["ccass_50d_sh"]) * px / 1e6, 2) if (px and hw.get("ccass_50d_sh") is not None) else None
+
         rows.append({
             "code": code,
             "name": name,
             "sector": sector,
-            "price": round(float(price), 2) if price is not None else None,
+            "price": round(px, 2) if px is not None else None,
             "north_5d": n5,
-            "north_20d": None,
-            "north_50d": None,
+            "north_20d": n20,
+            "north_50d": n50,
             "ccass_5d": c5,
-            "ccass_20d": None,
-            "ccass_50d": None,
+            "ccass_20d": c20,
+            "ccass_50d": c50,
             "ccass_date": d_pair or None,
         })
 
@@ -227,7 +294,10 @@ def main():
     OUT_DOCS.parent.mkdir(parents=True, exist_ok=True)
     OUT_DATA.write_text(text, encoding="utf-8")
     OUT_DOCS.write_text(text, encoding="utf-8")
-    print(f"Wrote {len(rows)} rows (ccass_pairs_matched={matched_pairs}, latest_map={len(latest_map)})")
+    print(
+        f"Wrote {len(rows)} rows "
+        f"(ccass_pairs_matched={matched_pairs}, latest_map={len(latest_map)}, history_codes={len(history_windows)})"
+    )
 
 
 if __name__ == "__main__":
