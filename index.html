@@ -1,81 +1,100 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
+<!doctype html>
+<html lang="zh-HK">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HK Fundflow 5/20/50 &amp; 2027 輪動儀表板</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>港股資金流 (5D / 20D / 50D) 及 2027 輪動儀表板</title>
   <style>
     :root {
-      --bg: #0b1017;
-      --card: #131b26;
-      --line: #243244;
-      --text: #e6edf3;
-      --muted: #9fb0c3;
-      --up: #16a34a;      /* 綠升 */
-      --up-bg: rgba(22, 163, 74, 0.16);
-      --down: #ef4444;    /* 紅跌 */
-      --down-bg: rgba(239, 68, 68, 0.16);
-      --warn: #f59e0b;
-      --warn-bg: rgba(245, 158, 11, 0.16);
+      --bg: #0b1220;
+      --panel: #111b2e;
+      --panel-2: #162238;
+      --border: #24344f;
+      --text: #e6eefc;
+      --muted: #93a4bf;
+      --up: #22c55e;     /* 綠升 */
+      --down: #ef4444;   /* 紅跌 */
+      --amber: #f0b429;
+      --accent: #38bdf8;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      padding: 18px;
       background: var(--bg);
       color: var(--text);
-      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
     }
-    .wrap { max-width: 1360px; margin: 0 auto; }
-    h1 { font-size: 20px; margin: 0 0 6px; }
-    .meta { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 16px;
+    .wrap { max-width: 1440px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 14px;
     }
-    .panel-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
-    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
-    .filters button, .filters select, .filters input {
-      background: #1a2534;
+    h1 { margin: 0; font-size: 20px; letter-spacing: 0.3px; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .section-title {
+      margin: 18px 0 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    input[type="text"], select, button {
+      background: var(--panel-2);
       color: var(--text);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 11px;
       font-size: 13px;
     }
-    .filters button { cursor: pointer; }
-    .filters input { min-width: 210px; }
-    .filters input::placeholder { color: var(--muted); }
-    .filters button.active {
-      background: var(--up-bg);
-      border-color: var(--up);
-      color: #4ade80;
-      font-weight: 700;
+    input[type="text"] { min-width: 240px; }
+    button { cursor: pointer; }
+    button.active {
+      background: #1d4ed8;
+      border-color: #3b82f6;
+      color: #fff;
+      font-weight: 600;
     }
-    .table-box { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .table-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+    }
     th, td {
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--line);
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
       text-align: left;
       white-space: nowrap;
     }
     th {
-      color: var(--muted);
+      background: var(--panel-2);
+      color: #cbd5e1;
       font-weight: 600;
-      position: sticky;
-      top: 0;
-      background: var(--card);
       user-select: none;
     }
     th.sortable { cursor: pointer; }
-    th.sortable:hover { color: var(--text); }
-    .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .up { color: #4ade80; font-weight: 600; }
-    .down { color: #f87171; font-weight: 600; }
+    th.sortable:hover { color: #fff; }
+    th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.08); }
+    .up { color: var(--up); font-weight: 600; }
+    .down { color: var(--down); font-weight: 600; }
     .badge {
       display: inline-block;
       padding: 2px 8px;
@@ -83,68 +102,76 @@
       font-size: 12px;
       font-weight: 600;
     }
-    .badge-green { background: var(--up-bg); color: #4ade80; }
-    .badge-red { background: var(--down-bg); color: #f87171; }
-    .badge-amber { background: var(--warn-bg); color: #fbbf24; }
+    .badge-green { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-red { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-amber { background: rgba(240, 180, 41, 0.16); color: #fbbf24; border: 1px solid rgba(240, 180, 41, 0.35); }
+    .stale-tag {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.12);
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>港股資金流（5D / 20D / 50D）及 2027 輪動儀表板</h1>
-    <div class="meta" id="meta">載入中...</div>
+    <header>
+      <h1>港股資金流 (5D / 20D / 50D) 及 2027 輪動儀表板</h1>
+      <div class="meta" id="updatedAt">載入中…</div>
+    </header>
 
-    <div class="panel">
-      <div class="panel-title">板塊輪動總覽（點擊表頭可排序，點擊行可篩選板塊）</div>
-      <div class="table-box">
-        <table>
-          <thead>
-            <tr>
-              <th class="sortable" data-table="sector" data-key="sector" data-type="text">板塊</th>
-              <th class="num sortable" data-table="sector" data-key="total" data-type="num">股票數</th>
-              <th class="num sortable" data-table="sector" data-key="persistent_inflow" data-type="num">持續流入</th>
-              <th class="num sortable" data-table="sector" data-key="low_rotation" data-type="num">低位換馬</th>
-              <th class="num sortable" data-table="sector" data-key="outflow_or_fade" data-type="num">流出/退潮</th>
-              <th class="num sortable" data-table="sector" data-key="sum_ccass_5d" data-type="num">5D CCASS (M)</th>
-              <th class="num sortable" data-table="sector" data-key="sum_north_5d" data-type="num">5D 北水 (M)</th>
-            </tr>
-          </thead>
-          <tbody id="sectorBody"></tbody>
-        </table>
-      </div>
+    <div class="section-title">板塊輪動總覽（點擊表頭可排序，點擊行可篩選板塊）</div>
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" data-table="sector" data-key="sector" data-type="text">板塊</th>
+            <th class="num sortable" data-table="sector" data-key="total" data-type="num">股票數</th>
+            <th class="num sortable" data-table="sector" data-key="persistent_inflow" data-type="num">持續流入</th>
+            <th class="num sortable" data-table="sector" data-key="low_rotation" data-type="num">低位換馬</th>
+            <th class="num sortable" data-table="sector" data-key="outflow_or_fade" data-type="num">流出/退潮</th>
+            <th class="num sortable" data-table="sector" data-key="sum_ccass_5d" data-type="num">5D CCASS (M)</th>
+            <th class="num sortable" data-table="sector" data-key="sum_north_5d" data-type="num">5D 北水 (M)</th>
+            <th class="num sortable" data-table="sector" data-key="pos5d_count" data-type="num">5D 淨流向過渡計數</th>
+          </tr>
+        </thead>
+        <tbody id="sectorBody"></tbody>
+      </table>
     </div>
 
-    <div class="panel">
-      <div class="panel-title">個股明細（78 隻 · 點擊表頭可排序）</div>
-      <div class="filters" id="filters">
-        <input type="search" id="searchInput" placeholder="搜尋代號或名稱（例如 00700、騰訊）" />
-        <button type="button" class="active" data-mode="all">全部</button>
-        <button type="button" data-mode="persistent">持續流入</button>
-        <button type="button" data-mode="switch">低位換馬</button>
-        <button type="button" data-mode="out">流出/退潮</button>
-        <select id="sectorSelect">
-          <option value="ALL">所有板塊</option>
-        </select>
-        <button type="button" id="resetBtn">重設</button>
-      </div>
-      <div class="table-box">
-        <table>
-          <thead>
-            <tr>
-              <th class="sortable" data-table="stock" data-key="code" data-type="text">代號</th>
-              <th class="sortable" data-table="stock" data-key="name" data-type="text">名稱</th>
-              <th class="sortable" data-table="stock" data-key="sector" data-type="text">板塊</th>
-              <th class="num sortable" data-table="stock" data-key="price" data-type="num">現價</th>
-              <th class="sortable" data-table="stock" data-key="flow_persistence" data-type="text">資金續航</th>
-              <th class="sortable" data-table="stock" data-key="rotation_phase" data-type="text">輪動象限</th>
-              <th class="num sortable" data-table="stock" data-key="ccass_5d" data-type="num">5D CCASS</th>
-              <th class="num sortable" data-table="stock" data-key="ccass_20d" data-type="num">20D CCASS</th>
-              <th class="num sortable" data-table="stock" data-key="north_5d" data-type="num">5D 北水</th>
-              <th class="sortable" data-table="stock" data-key="rotation_note" data-type="text">備註</th>
-            </tr>
-          </thead>
-          <tbody id="stockBody"></tbody>
-        </table>
-      </div>
+    <div class="section-title" id="stockTitle">個股明細（點擊表頭可排序）</div>
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="搜尋代號或名稱（例如 00700）" />
+      <button type="button" class="filter-btn active" data-mode="all">全部</button>
+      <button type="button" class="filter-btn" data-mode="persistent">持續流入</button>
+      <button type="button" class="filter-btn" data-mode="switch">低位換馬</button>
+      <button type="button" class="filter-btn" data-mode="out">流出/退潮</button>
+      <select id="sectorSelect"><option value="ALL">所有板塊</option></select>
+      <button type="button" id="resetBtn">重設</button>
+    </div>
+
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" data-table="stock" data-key="code" data-type="text">代號</th>
+            <th class="sortable" data-table="stock" data-key="name" data-type="text">名稱</th>
+            <th class="sortable" data-table="stock" data-key="sector" data-type="text">板塊</th>
+            <th class="num sortable" data-table="stock" data-key="price" data-type="num">現價</th>
+            <th class="sortable" data-table="stock" data-key="flow_persistence" data-type="text">資金續航</th>
+            <th class="sortable" data-table="stock" data-key="rotation_phase" data-type="text">輪動象限</th>
+            <th class="num sortable" data-table="stock" data-key="ccass_5d" data-type="num">5D CCASS</th>
+            <th class="num sortable" data-table="stock" data-key="ccass_20d" data-type="num">20D CCASS</th>
+            <th class="num sortable" data-table="stock" data-key="north_5d" data-type="num">5D 北水</th>
+            <th class="sortable" data-table="stock" data-key="rotation_note" data-type="text">備註</th>
+          </tr>
+        </thead>
+        <tbody id="stockBody"></tbody>
+      </table>
     </div>
   </div>
 
@@ -156,12 +183,12 @@
     let searchQuery = "";
 
     const sortState = {
-      sector: { key: "persistent_inflow", type: "num", dir: "desc" },
+      sector: { key: "sum_ccass_5d", type: "num", dir: "desc" },
       stock: { key: "ccass_5d", type: "num", dir: "desc" },
     };
 
-    const fmtNum = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "-" : Number(v).toFixed(2));
-    const numClass = (v) => (Number(v) > 0 ? "up" : Number(v) < 0 ? "down" : "");
+    const fmtNum = (v) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "-" : Number(v).toFixed(2);
+    const numClass = (v) => Number(v) > 0 ? "up" : Number(v) < 0 ? "down" : "";
 
     function badgeHtml(text, color) {
       const cls = color === "green" ? "badge-green" : color === "red" ? "badge-red" : "badge-amber";
@@ -172,31 +199,45 @@
       const { key, type, dir } = state;
       const factor = dir === "asc" ? 1 : -1;
       return [...list].sort((a, b) => {
-        const av = a[key];
-        const bv = b[key];
+        const va = a[key];
+        const vb = b[key];
         if (type === "num") {
-          const an = av === null || av === undefined || av === "" ? -Infinity : Number(av);
-          const bn = bv === null || bv === undefined || bv === "" ? -Infinity : Number(bv);
-          if (Number.isNaN(an) && Number.isNaN(bn)) return 0;
-          if (Number.isNaN(an)) return 1;
-          if (Number.isNaN(bn)) return -1;
-          return (an - bn) * factor;
+          const na = (va === null || va === undefined || va === "") ? -Infinity : Number(va);
+          const nb = (vb === null || vb === undefined || vb === "") ? -Infinity : Number(vb);
+          return (na - nb) * factor;
         }
-        return String(av ?? "").localeCompare(String(bv ?? ""), "zh-Hant") * factor;
+        return String(va || "").localeCompare(String(vb || ""), "zh-Hant") * factor;
       });
     }
 
     function updateSortHeaders() {
       document.querySelectorAll("th.sortable").forEach((th) => {
-        const table = th.dataset.table;
+        const tbl = th.dataset.table;
         const key = th.dataset.key;
-        const baseText = th.textContent.replace(/\s*[▲▼]$/, "");
-        const st = sortState[table];
+        if (!th.dataset.baseText) th.dataset.baseText = th.textContent;
+        const st = sortState[tbl];
         if (st && st.key === key) {
-          th.textContent = `${baseText} ${st.dir === "asc" ? "▲" : "▼"}`;
+          th.textContent = `${th.dataset.baseText} ${st.dir === "asc" ? "▲" : "▼"}`;
         } else {
-          th.textContent = baseText;
+          th.textContent = th.dataset.baseText;
         }
+      });
+    }
+
+    function attachTransitionCounts(sectorsSummary, rows) {
+      const posCounts = {};
+      for (const r of rows || []) {
+        const sec = r.sector || "未分類";
+        if (!posCounts[sec]) posCounts[sec] = { pos: 0, total: 0 };
+        posCounts[sec].total += 1;
+        const c5 = Number(r.ccass_5d);
+        if (Number.isFinite(c5) && c5 > 0) posCounts[sec].pos += 1;
+      }
+      return (sectorsSummary || []).map((s) => {
+        const sec = s.sector || "未分類";
+        const st = posCounts[sec] || { pos: 0, total: Number(s.total) || 0 };
+        const total = Number(s.total) || st.total || 0;
+        return { ...s, pos5d_count: st.pos, pos5d_total: total };
       });
     }
 
@@ -215,10 +256,11 @@
           <td>${s.sector}</td>
           <td class="num">${s.total ?? 0}</td>
           <td class="num up">${s.persistent_inflow ?? 0}</td>
-          <td class="num" style="color:#fbbf24">${s.low_rotation ?? 0}</td>
+          <td class="num" style="color:var(--amber)">${s.low_rotation ?? 0}</td>
           <td class="num down">${s.outflow_or_fade ?? 0}</td>
           <td class="num ${numClass(s.sum_ccass_5d)}">${fmtNum(s.sum_ccass_5d)}</td>
           <td class="num ${numClass(s.sum_north_5d)}">${fmtNum(s.sum_north_5d)}</td>
+          <td class="num ${s.pos5d_count > 0 ? "up" : ""}" title="5D CCASS 為正股票數 / 板塊總數">${s.pos5d_count}/${s.pos5d_total}</td>
         </tr>
       `).join("");
       updateSortHeaders();
@@ -248,12 +290,13 @@
       });
 
       const sorted = sortList(filtered, sortState.stock);
+      document.getElementById("stockTitle").textContent = `個股明細（${sorted.length} / ${allRows.length} 隻・點擊表頭可排序）`;
       document.getElementById("stockBody").innerHTML = sorted.map((r) => `
         <tr>
           <td>${r.code}</td>
           <td>${r.name}</td>
           <td>${r.sector}</td>
-          <td class="num">${fmtNum(r.price)}</td>
+          <td class="num">${fmtNum(r.price)}${r.price_stale ? `<span class="stale-tag" title="非即時報價 (${r.price_source || "stale"})">舊價</span>` : ""}</td>
           <td>${badgeHtml(r.flow_persistence, r.flow_badge_color)}</td>
           <td>${r.rotation_phase || "-"}</td>
           <td class="num ${numClass(r.ccass_5d)}">${fmtNum(r.ccass_5d)}</td>
@@ -266,66 +309,44 @@
     }
 
     async function loadData() {
-      const paths = ["./data/fundflow_5_20_50.json", "./docs/fundflow_5_20_50.json"];
-      let data = null;
-      for (const p of paths) {
+      const urls = ["./data/fundflow_5_20_50.json", "./docs/fundflow_5_20_50.json"];
+      for (const u of urls) {
         try {
-          const res = await fetch(p + "?t=" + Date.now());
-          if (res.ok) { data = await res.json(); break; }
+          const res = await fetch(`${u}?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) continue;
+          const data = await res.json();
+          allRows = data.rows || [];
+          sectorRows = attachTransitionCounts(data.sectors_summary || [], allRows);
+          document.getElementById("updatedAt").textContent = `更新時間：${data.updated_at || "-"}`;
+          renderSectors();
+          renderStocks();
+          return;
         } catch (_) {}
       }
-      if (!data) {
-        document.getElementById("meta").textContent = "未能讀取 fundflow_5_20_50.json，請先執行 build_fundflow.py";
-        return;
-      }
-      document.getElementById("meta").textContent = `更新時間：${data.updated_at || "-"}`;
-      allRows = data.rows || [];
-
-      let sectors = data.sectors_summary || [];
-      if (!sectors.length && allRows.length) {
-        const map = {};
-        for (const r of allRows) {
-          const k = r.sector || "未分類";
-          if (!map[k]) map[k] = { sector: k, total: 0, persistent_inflow: 0, low_rotation: 0, outflow_or_fade: 0, sum_ccass_5d: 0, sum_north_5d: 0 };
-          map[k].total += 1;
-          if (r.flow_persistence === "持續流入") map[k].persistent_inflow += 1;
-          if (r.rotation_phase === "低位換馬") map[k].low_rotation += 1;
-          if (r.flow_persistence === "持續流出" || r.flow_persistence === "高位退潮") map[k].outflow_or_fade += 1;
-          map[k].sum_ccass_5d += Number(r.ccass_5d || 0);
-          map[k].sum_north_5d += Number(r.north_5d || 0);
-        }
-        sectors = Object.values(map);
-      }
-      sectorRows = sectors;
-
-      renderSectors();
-      renderStocks();
+      document.getElementById("updatedAt").textContent = "載入失敗：找不到 fundflow_5_20_50.json";
     }
 
     document.querySelectorAll("th.sortable").forEach((th) => {
       th.addEventListener("click", () => {
-        const table = th.dataset.table;
+        const tbl = th.dataset.table;
         const key = th.dataset.key;
         const type = th.dataset.type || "text";
-        const cur = sortState[table];
+        const cur = sortState[tbl];
         if (cur.key === key) {
-          cur.dir = cur.dir === "asc" ? "desc" : "asc";
+          cur.dir = cur.dir === "desc" ? "asc" : "desc";
         } else {
-          sortState[table] = { key, type, dir: type === "num" ? "desc" : "asc" };
+          cur.key = key;
+          cur.type = type;
+          cur.dir = type === "num" ? "desc" : "asc";
         }
-        if (table === "sector") renderSectors();
+        if (tbl === "sector") renderSectors();
         else renderStocks();
       });
     });
 
-    document.getElementById("searchInput").addEventListener("input", (e) => {
-      searchQuery = e.target.value;
-      renderStocks();
-    });
-
-    document.querySelectorAll("#filters button[data-mode]").forEach((btn) => {
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("#filters button[data-mode]").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         filterMode = btn.dataset.mode;
         renderStocks();
@@ -337,15 +358,18 @@
       renderStocks();
     });
 
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderStocks();
+    });
+
     document.getElementById("resetBtn").addEventListener("click", () => {
-      searchQuery = "";
-      selectedSector = "ALL";
       filterMode = "all";
+      selectedSector = "ALL";
+      searchQuery = "";
       document.getElementById("searchInput").value = "";
       document.getElementById("sectorSelect").value = "ALL";
-      document.querySelectorAll("#filters button[data-mode]").forEach((b) => {
-        b.classList.toggle("active", b.dataset.mode === "all");
-      });
+      document.querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === "all"));
       renderStocks();
     });
 
