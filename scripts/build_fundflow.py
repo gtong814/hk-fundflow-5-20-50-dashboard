@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
 from pathlib import Path
 import pandas as pd
@@ -6,13 +7,11 @@ import requests
 import yfinance as yf
 
 ROOT = Path(__file__).resolve().parents[1]
-CCASS_HIST_CSV = ROOT / "data" / "ccass_history.csv"
-NORTH_CSV = ROOT / "data" / "north_history.csv"
 OUT_DATA = ROOT / "data" / "fundflow_5_20_50.json"
 OUT_DOCS = ROOT / "docs" / "fundflow_5_20_50.json"
 
 REMOTE_LATEST_JSON = "https://raw.githubusercontent.com/gtong814/hk-ccass-dashboard2/main/data/latest.json"
-REMOTE_HISTORY_CSV = "https://raw.githubusercontent.com/gtong814/hk-ccass-alert/main/data/ccass_history.csv"
+REMOTE_CCASS_RAW_BASE = "https://raw.githubusercontent.com/gtong814/hk-ccass-alert/main/data"
 SOUTH_SEATS = {"A00003", "A00004"}
 
 RAW_WATCHLIST = [
@@ -107,59 +106,64 @@ def fetch_json(url: str) -> dict:
         return {}
 
 
-def fetch_csv(url: str) -> pd.DataFrame:
+def fetch_csv_text(url: str) -> pd.DataFrame:
     try:
-        r = requests.get(url, timeout=20)
-        return pd.read_csv(StringIO(r.text)) if r.ok and r.text.strip() else pd.DataFrame()
+        r = requests.get(url, timeout=12)
+        if not r.ok or not r.text.strip():
+            return pd.DataFrame()
+        return pd.read_csv(StringIO(r.text))
     except Exception:
         return pd.DataFrame()
 
 
-def calc_windows(series_by_date: pd.Series):
-    s = series_by_date.dropna()
-    if s.empty:
-        return None, None, None
-    n = len(s)
-    w5 = round(float(s.tail(5).sum()), 2) if n >= 1 else None
-    w20 = round(float(s.tail(20).sum()), 2) if n >= 20 else None
-    w50 = round(float(s.tail(50).sum()), 2) if n >= 50 else None
-    return w5, w20, w50
-
-
-def extract_history(df: pd.DataFrame, prices: dict[str, float]):
-    ccass_map, north_map = {}, {}
+def parse_ccass_df(df: pd.DataFrame) -> tuple[dict[str, float], dict[str, float], str]:
     if df.empty:
-        return ccass_map, north_map
-    code_col = next((c for c in ["code", "symbol", "stock_code"] if c in df.columns), None)
-    if not code_col:
-        return ccass_map, north_map
-    work = df.copy()
-    work["_code"] = work[code_col].apply(norm_code)
-    if "date" in work.columns:
-        work = work.sort_values("date")
-    seat_col = next((c for c in ["participant_id", "seat", "ccass_id", "broker_id"] if c in work.columns), None)
-    chg_col = next((c for c in ["change_m", "net_m", "flow_m", "diff_m"] if c in work.columns), None)
-    sh_col = next((c for c in ["change", "diff", "shares_diff"] if c in work.columns), None)
+        return {}, {}, ""
+    seat_col = next((c for c in ["中央結算系統編號", "participant_id", "seat", "ccass_id"] if c in df.columns), None)
+    hold_col = next((c for c in ["持股", "holdings", "shares"] if c in df.columns), None)
+    chg_col = next((c for c in ["變動", "change", "diff"] if c in df.columns), None)
+    date_col = next((c for c in ["最後持股", "date"] if c in df.columns), None)
+    if not seat_col or not hold_col:
+        return {}, {}, ""
 
-    for code, g in work.groupby("_code"):
-        px = prices.get(code, 0.0)
-        if chg_col:
-            vals = pd.to_numeric(g[chg_col], errors="coerce")
-        elif sh_col and px:
-            vals = pd.to_numeric(g[sh_col], errors="coerce") * px / 1e6
-        else:
-            vals = None
-        if vals is not None:
-            by_d = g.assign(_v=vals).groupby("date")["_v"].sum() if "date" in g.columns else vals
-            ccass_map[code] = calc_windows(by_d)
-        if seat_col and vals is not None:
-            sub = g[g[seat_col].astype(str).str.upper().isin(SOUTH_SEATS)]
-            if not sub.empty:
-                s_vals = vals.loc[sub.index]
-                n_by_d = sub.assign(_v=s_vals).groupby("date")["_v"].sum() if "date" in sub.columns else s_vals
-                d_last = str(sub["date"].iloc[-1]) if "date" in sub.columns else ""
-                north_map[code] = (*calc_windows(n_by_d), d_last)
-    return ccass_map, north_map
+    work = df.copy()
+    work["_seat"] = work[seat_col].astype(str).str.strip().str.upper()
+    work["_hold"] = pd.to_numeric(work[hold_col], errors="coerce").fillna(0.0)
+    work["_chg"] = pd.to_numeric(work[chg_col], errors="coerce").fillna(0.0) if chg_col else 0.0
+    last_date = str(work[date_col].dropna().iloc[-1]) if date_col and not work[date_col].dropna().empty else ""
+
+    hold_map = work.groupby("_seat")["_hold"].sum().to_dict()
+    chg_map = work.groupby("_seat")["_chg"].sum().to_dict()
+    return hold_map, chg_map, last_date
+
+
+def fetch_stock_ccass_pair(code: str, price: float | None):
+    d_url = f"{REMOTE_CCASS_RAW_BASE}/{code}_daily.csv"
+    p_url = f"{REMOTE_CCASS_RAW_BASE}/{code}_prev.csv"
+    ddf = fetch_csv_text(d_url)
+    if ddf.empty:
+        return code, None, None, ""
+    pdf = fetch_csv_text(p_url)
+
+    d_hold, d_chg, d_date = parse_ccass_df(ddf)
+    p_hold, _, _ = parse_ccass_df(pdf)
+    px = float(price) if price and price > 0 else 0.0
+
+    # 優先用 daily - prev 持股差；若 prev 缺失則退回 daily 內建「變動」欄
+    if p_hold:
+        all_seats = set(d_hold) | set(p_hold)
+        total_diff_shares = sum(d_hold.get(s, 0.0) - p_hold.get(s, 0.0) for s in all_seats)
+        south_diff_shares = sum(d_hold.get(s, 0.0) - p_hold.get(s, 0.0) for s in SOUTH_SEATS)
+    else:
+        total_diff_shares = sum(d_chg.values())
+        south_diff_shares = sum(d_chg.get(s, 0.0) for s in SOUTH_SEATS)
+
+    if px <= 0:
+        return code, None, None, d_date
+
+    ccass_m = round(total_diff_shares * px / 1e6, 2)
+    north_m = round(south_diff_shares * px / 1e6, 2)
+    return code, north_m, ccass_m, d_date
 
 
 def main():
@@ -171,49 +175,59 @@ def main():
         for it in (latest_json.get("rows") or latest_json.get("stocks") or [])
         if norm_code(it.get("code", ""))
     }
-    hist_df = pd.read_csv(CCASS_HIST_CSV) if CCASS_HIST_CSV.exists() else fetch_csv(REMOTE_HISTORY_CSV)
-    ccass_hist, north_hist = extract_history(hist_df, prices)
+
+    ccass_pair_map: dict[str, tuple[float | None, float | None, str]] = {}
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        futs = [ex.submit(fetch_stock_ccass_pair, c, prices.get(c)) for c in codes]
+        for fut in as_completed(futs):
+            c, n_val, c_val, d_str = fut.result()
+            ccass_pair_map[c] = (n_val, c_val, d_str)
 
     latest_date = str(latest_json.get("updated_at", "") or "")
     rows = []
+    matched_pairs = 0
     for raw_c, name, sector in RAW_WATCHLIST:
         code = norm_code(raw_c)
         lj = latest_map.get(code, {})
         price = prices.get(code) or lj.get("price")
 
-        n5 = to_millions(lj.get("southNet"))
-        n20 = n50 = None
-        if code in north_hist:
-            hn5, hn20, hn50, d_last = north_hist[code]
-            if hn5 is not None:
-                n5 = hn5
-            n20, n50 = hn20, hn50
-            if d_last > latest_date:
-                latest_date = d_last
+        n_pair, c_pair, d_pair = ccass_pair_map.get(code, (None, None, ""))
+        if d_pair and d_pair > latest_date:
+            latest_date = d_pair
 
-        c5 = to_millions(lj.get("instNet")) if lj.get("instNet") is not None else n5
-        c20 = c50 = None
-        if code in ccass_hist:
-            hc5, hc20, hc50 = ccass_hist[code]
-            if hc5 is not None:
-                c5 = hc5
-            c20, c50 = hc20, hc50
+        if n_pair is not None or c_pair is not None:
+            matched_pairs += 1
+            n5 = n_pair
+            c5 = c_pair if c_pair is not None else to_millions(lj.get("instNet"))
+        else:
+            n5 = to_millions(lj.get("southNet"))
+            c5 = to_millions(lj.get("instNet")) if lj.get("instNet") is not None else n5
 
         rows.append({
-            "code": code, "name": name, "sector": sector,
+            "code": code,
+            "name": name,
+            "sector": sector,
             "price": round(float(price), 2) if price is not None else None,
-            "north_5d": n5, "north_20d": n20, "north_50d": n50,
-            "ccass_5d": c5, "ccass_20d": c20, "ccass_50d": c50,
+            "north_5d": n5,
+            "north_20d": None,
+            "north_50d": None,
+            "ccass_5d": c5,
+            "ccass_20d": None,
+            "ccass_50d": None,
+            "ccass_date": d_pair or None,
         })
 
     now_hkt = pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT")
-    payload = {"updated_at": f"{now_hkt} (src:{latest_date})" if latest_date else now_hkt, "rows": rows}
+    payload = {
+        "updated_at": f"{now_hkt} (ccass:{latest_date})" if latest_date else now_hkt,
+        "rows": rows,
+    }
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     OUT_DATA.parent.mkdir(parents=True, exist_ok=True)
     OUT_DOCS.parent.mkdir(parents=True, exist_ok=True)
     OUT_DATA.write_text(text, encoding="utf-8")
     OUT_DOCS.write_text(text, encoding="utf-8")
-    print(f"Wrote {len(rows)} rows (hist_rows={len(hist_df)}, north_hist={len(north_hist)}, ccass_hist={len(ccass_hist)})")
+    print(f"Wrote {len(rows)} rows (ccass_pairs_matched={matched_pairs}, latest_map={len(latest_map)})")
 
 
 if __name__ == "__main__":
