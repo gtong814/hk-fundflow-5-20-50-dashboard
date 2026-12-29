@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import pandas as pd
+import yfinance as yf
 
 ROOT = Path(__file__).resolve().parents[1]
 CCASS_DIR = ROOT / "data" / "ccass"
@@ -8,7 +9,7 @@ NORTH_CSV = ROOT / "data" / "north_history.csv"
 OUT_DATA = ROOT / "data" / "fundflow_5_20_50.json"
 OUT_DOCS = ROOT / "docs" / "fundflow_5_20_50.json"
 
-WATCHLIST = [
+RAW_WATCHLIST = [
     # --- 原有核心監控股 ---
     ("02899", "紫金礦業", "黃金/資源"),
     ("06693", "赤峰黃金", "黃金/資源"),
@@ -98,6 +99,54 @@ WATCHLIST = [
 ]
 
 
+def dedup_watchlist(items):
+    seen = set()
+    out = []
+    for code, name, sector in items:
+        c = str(code).strip().zfill(5)
+        if c not in seen:
+            seen.add(c)
+            out.append((c, name, sector))
+    return out
+
+
+WATCHLIST = dedup_watchlist(RAW_WATCHLIST)
+
+
+def fetch_latest_prices(codes: list[str], batch_size: int = 36) -> dict[str, float]:
+    prices: dict[str, float] = {}
+    for i in range(0, len(codes), batch_size):
+        chunk = codes[i : i + batch_size]
+        tickers = [f"{int(c):04d}.HK" for c in chunk if c.isdigit()]
+        if not tickers:
+            continue
+        try:
+            df = yf.download(
+                tickers,
+                period="5d",
+                interval="1d",
+                progress=False,
+                auto_adjust=True,
+                threads=True,
+            )
+            if df is None or df.empty:
+                continue
+            close = df["Close"] if "Close" in df else df
+            if isinstance(close, pd.Series):
+                s = close.dropna()
+                if not s.empty:
+                    prices[chunk[0]] = round(float(s.iloc[-1]), 2)
+            else:
+                for code, tk in zip(chunk, tickers):
+                    if tk in close.columns:
+                        s = close[tk].dropna()
+                        if not s.empty:
+                            prices[code] = round(float(s.iloc[-1]), 2)
+        except Exception:
+            continue
+    return prices
+
+
 def calc_ccass_windows(code: str) -> tuple[float, float, float, float]:
     path = CCASS_DIR / f"{code}_ccass.csv"
     if not path.exists():
@@ -120,10 +169,13 @@ def calc_ccass_windows(code: str) -> tuple[float, float, float, float]:
     def roll_sum(n: int) -> float:
         return round(float(s.tail(n).sum()), 2) if len(s) >= 1 else 0.0
 
-    return price, roll_sum(5), roll_sum(20), roll_sum(50)
+    return round(price, 2), roll_sum(5), roll_sum(20), roll_sum(50)
 
 
 def main() -> None:
+    codes = [c for c, _, _ in WATCHLIST]
+    yf_prices = fetch_latest_prices(codes)
+
     north_df = pd.DataFrame(columns=["date", "code", "north_net_m"])
     if NORTH_CSV.exists():
         north_df = pd.read_csv(NORTH_CSV)
@@ -133,7 +185,9 @@ def main() -> None:
     rows = []
     latest_date = ""
     for code, name, sector in WATCHLIST:
-        price, c5, c20, c50 = calc_ccass_windows(code)
+        csv_price, c5, c20, c50 = calc_ccass_windows(code)
+        price = yf_prices.get(code) or csv_price or 0.0
+
         sub = north_df[north_df["code"] == code]
         if not sub.empty:
             ns = pd.to_numeric(sub["north_net_m"], errors="coerce").fillna(0.0)
@@ -150,7 +204,7 @@ def main() -> None:
             "code": code,
             "name": name,
             "sector": sector,
-            "price": round(price, 2),
+            "price": price,
             "north_5d": n5,
             "north_20d": n20,
             "north_50d": n50,
@@ -160,7 +214,7 @@ def main() -> None:
         })
 
     payload = {
-        "updated_at": latest_date or "2026-12-29",
+        "updated_at": latest_date or pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT"),
         "rows": rows,
     }
     OUT_DATA.parent.mkdir(parents=True, exist_ok=True)
