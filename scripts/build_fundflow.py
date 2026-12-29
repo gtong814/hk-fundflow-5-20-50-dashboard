@@ -77,6 +77,40 @@ def to_millions(val):
     return round(v, 2)
 
 
+def build_rotation_tags(c5, c20, c50, n5, n20):
+    """將 5D/20D/50D 資金流轉成簡單中文標籤（綠升紅跌語義）。"""
+    vals = [v for v in (c5, c20, n5, n20) if v is not None]
+    if not vals:
+        return "數據不足", "待觀察", "amber", "未有足夠 CCASS 歷史"
+
+    f5 = float(c5 if c5 is not None else (n5 or 0.0))
+    f20 = float(c20 if c20 is not None else (n20 or 0.0))
+    f50 = float(c50 if c50 is not None else f20)
+
+    if f5 > 0 and f20 > 0:
+        persistence = "持續流入" if (f5 / 5.0) >= (f20 / 20.0) * 0.8 else "流入放緩"
+        phase = "主升吸籌" if f50 >= 0 else "低位換馬"
+        color = "green"
+        note = "5D 與 20D 同步吸納"
+    elif f5 > 0 and f20 <= 0:
+        persistence = "短線回流"
+        phase = "低位換馬"
+        color = "amber"
+        note = "近 5 日轉正，留意是否一日遊"
+    elif f5 <= 0 and f20 > 0:
+        persistence = "高位退潮"
+        phase = "動能衰減"
+        color = "red"
+        note = "前期有流入，近 5 日轉走資"
+    else:
+        persistence = "持續流出"
+        phase = "弱勢流出"
+        color = "red"
+        note = "短中期資金仍偏弱"
+
+    return persistence, phase, color, note
+
+
 def fetch_prices(codes: list[str]) -> dict[str, float]:
     out = {}
     for i in range(0, len(codes), 36):
@@ -151,7 +185,6 @@ def parse_ccass_df(df: pd.DataFrame) -> tuple[dict[str, float], dict[str, float]
 
 
 def load_history_windows() -> dict[str, dict[str, float | None]]:
-    """從 ccass_history.csv 計算 5D/20D/50D 持股變化（股數），若遠端無檔則回傳空字典。"""
     hdf = fetch_csv_text(REMOTE_HISTORY_CSV)
     if hdf.empty:
         return {}
@@ -270,6 +303,8 @@ def main():
         c20 = round(float(hw["ccass_20d_sh"]) * px / 1e6, 2) if (px and hw.get("ccass_20d_sh") is not None) else None
         c50 = round(float(hw["ccass_50d_sh"]) * px / 1e6, 2) if (px and hw.get("ccass_50d_sh") is not None) else None
 
+        persistence, phase, color, note = build_rotation_tags(c5, c20, c50, n5, n20)
+
         rows.append({
             "code": code,
             "name": name,
@@ -282,6 +317,10 @@ def main():
             "ccass_20d": c20,
             "ccass_50d": c50,
             "ccass_date": d_pair or None,
+            "flow_persistence": persistence,
+            "rotation_phase": phase,
+            "flow_badge_color": color,
+            "rotation_note": note,
         })
 
     now_hkt = pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT")
