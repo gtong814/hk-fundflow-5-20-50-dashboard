@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-29 17:00 HKT (ccass:2026-12-28)",
-  "stale_price_count": 1,
+  "updated_at": "2026-12-29 17:05 HKT (ccass:2026-12-28)",
+  "stale_price_count": 0,
   "sectors_summary": [
     {
       "sector": "光學/科技",
@@ -42,9 +42,9 @@
       "low_rotation": 0,
       "outflow_or_fade": 0,
       "reference_only_5d": 2,
-      "stale_price_count": 1,
-      "sum_ccass_5d": 15.33,
-      "sum_north_5d": -6.28
+      "stale_price_count": 0,
+      "sum_ccass_5d": 13.11,
+      "sum_north_5d": -630.72
     },
     {
       "sector": "生科醫藥 (HSBIO)",
@@ -186,13 +186,13 @@
       "code": "00700",
       "name": "騰訊控股",
       "sector": "科技互聯網",
-      "price": 358.8,
-      "price_stale": true,
-      "price_source": "stale_latest",
-      "north_5d": -1.65,
+      "price": 348.2,
+      "price_stale": false,
+      "price_source": "yfinance",
+      "north_5d": -626.09,
       "north_20d": null,
       "north_50d": null,
-      "ccass_5d": 4.4,
+      "ccass_5d": 2.18,
       "ccass_20d": null,
       "ccass_50d": null,
       "ccass_date": "2026-12-28",
