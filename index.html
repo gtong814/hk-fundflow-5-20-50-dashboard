@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>港股 5D / 20D / 50D 資金流共振儀表板</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --up: #22c55e;      /* 綠升 */
+      --up-bg: rgba(34, 197, 94, 0.14);
+      --down: #ef4444;    /* 紅跌 */
+      --down-bg: rgba(239, 68, 68, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.45rem; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi .label { color: var(--muted); font-size: 0.8rem; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    input, select, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 0.88rem;
+    }
+    button { cursor: pointer; transition: 0.15s; }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600; }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 1080px; }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+      text-align: right;
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #162032;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    th:first-child, td:first-child,
+    th:nth-child(2), td:nth-child(2),
+    th:nth-child(3), td:nth-child(3),
+    th:last-child, td:last-child { text-align: left; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+    .pos { color: var(--up); font-weight: 600; }
+    .neg { color: var(--down); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .b-up { background: var(--up-bg); color: var(--up); }
+    .b-down { background: var(--down-bg); color: var(--down); }
+    .b-warn { background: var(--warn-bg); color: var(--warn); }
+    .accel {
+      margin-left: 4px;
+      font-size: 0.72rem;
+      color: #fde047;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>港股 5D / 20D / 50D 資金流共振儀表板</h1>
+        <div class="meta" id="metaInfo">單位：百萬港元 (HK$M) ｜ 配色：綠升紅跌 ｜ 載入中…</div>
+      </div>
+    </header>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="controls">
+      <input id="searchInput" type="text" placeholder="搜尋代號 / 名稱…" />
+      <select id="sectorSelect"><option value="">全部板塊</option></select>
+      <button class="filter-btn active" data-state="ALL">全部</button>
+      <button class="filter-btn" data-state="BULL3">🟢 三期共振吸納</button>
+      <button class="filter-btn" data-state="TURN">🟢 短中轉強</button>
+      <button class="filter-btn" data-state="DIV">🟡 分歧 / 回踩</button>
+      <button class="filter-btn" data-state="BEAR3">🔴 三期派發</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-key="code">代號</th>
+            <th data-key="name">名稱</th>
+            <th data-key="sector">板塊</th>
+            <th data-key="price">收市價</th>
+            <th data-key="north_5d">北水 5D</th>
+            <th data-key="north_20d">北水 20D</th>
+            <th data-key="north_50d">北水 50D</th>
+            <th data-key="ccass_5d">CCASS 5D</th>
+            <th data-key="ccass_20d">CCASS 20D</th>
+            <th data-key="ccass_50d">CCASS 50D</th>
+            <th data-key="ratio">5D/20D 動能比</th>
+            <th data-key="status">共振狀態</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const FALLBACK_DATA = {
+      updated_at: "範例資料（請放入 data.json 自動覆蓋）",
+      rows: [
+        { code: "02899", name: "紫金礦業", sector: "黃金/資源", price: 16.82, north_5d: 312.4, north_20d: 845.2, north_50d: 1620.8, ccass_5d: 268.0, ccass_20d: 790.5, ccass_50d: 1495.2 },
+        { code: "06693", name: "赤峰黃金", sector: "黃金/資源", price: 24.50, north_5d: 96.5, north_20d: 210.3, north_50d: -42.1, ccass_5d: 84.2, ccass_20d: 195.0, ccass_50d: 18.6 },
+        { code: "01177", name: "中國生物製藥", sector: "醫藥生物", price: 3.48, north_5d: 118.2, north_20d: 260.4, north_50d: 410.0, ccass_5d: -35.6, ccass_20d: -88.4, ccass_50d: 120.5 },
+        { code: "02800", name: "盈富基金", sector: "指數 ETF", price: 20.12, north_5d: -540.0, north_20d: -1280.5, north_50d: -2150.0, ccass_5d: -490.2, ccass_20d: -1190.0, ccass_50d: -1980.4 },
+        { code: "00700", name: "騰訊控股", sector: "科技互聯網", price: 418.6, north_5d: 640.0, north_20d: 1520.0, north_50d: 3890.0, ccass_5d: 510.0, ccass_20d: 1340.0, ccass_50d: 3420.0 },
+        { code: "09880", name: "優必選", sector: "機器人", price: 94.2, north_5d: 58.4, north_20d: -42.0, north_50d: 115.0, ccass_5d: 61.0, ccass_20d: -18.5, ccass_50d: 98.4 }
+      ]
+    };
+
+    let allRows = [];
+    let stateFilter = "ALL";
+    let sortKey = "north_5d";
+    let sortAsc = false;
+
+    function classify(r) {
+      const n5 = r.north_5d, n20 = r.north_20d, n50 = r.north_50d;
+      if (n5 > 0 && n20 > 0 && n50 > 0) return { key: "BULL3", label: "🟢 三期共振吸納", cls: "b-up" };
+      if (n5 > 0 && n20 > 0 && n50 <= 0) return { key: "TURN", label: "🟢 短中轉強", cls: "b-up" };
+      if (n5 < 0 && n20 < 0 && n50 < 0) return { key: "BEAR3", label: "🔴 三期派發", cls: "b-down" };
+      return { key: "DIV", label: "🟡 分歧 / 回踩", cls: "b-warn" };
+    }
+
+    function fmtNum(v) {
+      const cls = v > 0 ? "pos" : (v < 0 ? "neg" : "");
+      const sign = v > 0 ? "+" : "";
+      return `<span class="${cls}">${sign}${Number(v).toFixed(1)}</span>`;
+    }
+
+    function enrich(rows) {
+      return rows.map(r => {
+        const st = classify(r);
+        const ratio = (r.north_20d && r.north_20d !== 0) ? ((r.north_5d / 5) / (r.north_20d / 20)) : 0;
+        return { ...r, ratio, statusKey: st.key, status: st.label, statusCls: st.cls };
+      });
+    }
+
+    function renderKPIs(rows) {
+      const bull3 = rows.filter(r => r.statusKey === "BULL3").length;
+      const bear3 = rows.filter(r => r.statusKey === "BEAR3").length;
+      const accel = rows.filter(r => r.north_5d > 0 && r.north_20d > 0 && r.ratio > 1.5).length;
+      const sum5 = rows.reduce((a, b) => a + (Number(b.north_5d) || 0), 0);
+      document.getElementById("kpis").innerHTML = `
+        <div class="kpi"><div class="label">監控標的數</div><div class="val">${rows.length}</div></div>
+        <div class="kpi"><div class="label">🟢 三期共振吸納</div><div class="val pos">${bull3}</div></div>
+        <div class="kpi"><div class="label">⚡ 5D 資金加速 (>1.5x)</div><div class="val" style="color:#fde047">${accel}</div></div>
+        <div class="kpi"><div class="label">🔴 三期派發</div><div class="val neg">${bear3}</div></div>
+        <div class="kpi"><div class="label">股票池北水 5D 合計 (M)</div><div class="val ${sum5 >= 0 ? 'pos' : 'neg'}">${sum5 >= 0 ? '+' : ''}${sum5.toFixed(1)}</div></div>
+      `;
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const sec = document.getElementById("sectorSelect").value;
+      let filtered = allRows.filter(r => {
+        if (stateFilter !== "ALL" && r.statusKey !== stateFilter) return false;
+        if (sec && r.sector !== sec) return false;
+        if (q && !(`${r.code} ${r.name} ${r.sector}`.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      filtered.sort((a, b) => {
+        const av = a[sortKey], bv = b[sortKey];
+        if (typeof av === "string") return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+        return sortAsc ? av - bv : bv - av;
+      });
+      document.getElementById("tbody").innerHTML = filtered.map(r => {
+        const isAccel = r.north_5d > 0 && r.north_20d > 0 && r.ratio > 1.5;
+        return `
+          <tr>
+            <td><strong>${r.code}</strong></td>
+            <td>${r.name}</td>
+            <td style="color:var(--muted)">${r.sector}</td>
+            <td>${Number(r.price).toFixed(2)}</td>
+            <td>${fmtNum(r.north_5d)}</td>
+            <td>${fmtNum(r.north_20d)}</td>
+            <td>${fmtNum(r.north_50d)}</td>
+            <td>${fmtNum(r.ccass_5d)}</td>
+            <td>${fmtNum(r.ccass_20d)}</td>
+            <td>${fmtNum(r.ccass_50d)}</td>
+            <td>${r.ratio.toFixed(2)}x ${isAccel ? '<span class="accel">⚡</span>' : ''}</td>
+            <td><span class="badge ${r.statusCls}">${r.status}</span></td>
+          </tr>
+        `;
+      }).join("");
+      renderKPIs(filtered);
+    }
+
+    function initControls() {
+      const sectors = [...new Set(allRows.map(r => r.sector))].sort();
+      const sel = document.getElementById("sectorSelect");
+      sectors.forEach(s => {
+        const o = document.createElement("option");
+        o.value = s; o.textContent = s;
+        sel.appendChild(o);
+      });
+      document.getElementById("searchInput").addEventListener("input", renderTable);
+      sel.addEventListener("change", renderTable);
+      document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          stateFilter = btn.dataset.state;
+          renderTable();
+        });
+      });
+      document.querySelectorAll("th[data-key]").forEach(th => {
+        th.addEventListener("click", () => {
+          const k = th.dataset.key;
+          if (sortKey === k) sortAsc = !sortAsc;
+          else { sortKey = k; sortAsc = false; }
+          renderTable();
+        });
+      });
+    }
+
+    async function boot() {
+      let data = FALLBACK_DATA;
+      try {
+        const res = await fetch("./data.json", { cache: "no-store" });
+        if (res.ok) data = await res.json();
+      } catch (_) {}
+      allRows = enrich(data.rows || []);
+      document.getElementById("metaInfo").textContent =
+        `單位：百萬港元 (HK$M) ｜ 配色：綠升紅跌 ｜ 更新時間：${data.updated_at || "未知"}`;
+      initControls();
+      renderTable();
+    }
+    boot();
+  </script>
+</body>
+</html>
