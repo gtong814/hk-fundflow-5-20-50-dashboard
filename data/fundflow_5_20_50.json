@@ -1,0 +1,113 @@
+{
+  "updated_at": "2026-12-29",
+  "rows": [
+    {
+      "code": "02899",
+      "name": "紫金礦業",
+      "sector": "黃金/資源",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "06693",
+      "name": "赤峰黃金",
+      "sector": "黃金/資源",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "01177",
+      "name": "中國生物製藥",
+      "sector": "醫藥生物",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "02800",
+      "name": "盈富基金",
+      "sector": "指數 ETF",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "00700",
+      "name": "騰訊控股",
+      "sector": "科技互聯網",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "09880",
+      "name": "優必選",
+      "sector": "機器人",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "02276",
+      "name": "康耐特光學",
+      "sector": "光學/科技",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "09988",
+      "name": "阿里巴巴-W",
+      "sector": "科技互聯網",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    },
+    {
+      "code": "01810",
+      "name": "小米集團-W",
+      "sector": "科技/電動車",
+      "price": 0.0,
+      "north_5d": 0.0,
+      "north_20d": 0.0,
+      "north_50d": 0.0,
+      "ccass_5d": 0.0,
+      "ccass_20d": 0.0,
+      "ccass_50d": 0.0
+    }
+  ]
+}
