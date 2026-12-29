@@ -117,6 +117,23 @@ def to_millions(val) -> float:
     return round(v, 2)
 
 
+def load_previous_rows() -> dict[str, dict]:
+    prev: dict[str, dict] = {}
+    for p in (OUT_DATA, OUT_DOCS):
+        if p.exists():
+            try:
+                old = json.loads(p.read_text(encoding="utf-8"))
+                for r in old.get("rows", []):
+                    c = norm_code(r.get("code", ""))
+                    if c:
+                        prev[c] = r
+                if prev:
+                    break
+            except Exception:
+                pass
+    return prev
+
+
 def get_watchlist() -> list[tuple[str, str, str]]:
     seen = set()
     out = []
@@ -248,6 +265,7 @@ def extract_from_ccass_history(df: pd.DataFrame, price_map: dict[str, float]) ->
 
 def main() -> None:
     watchlist = get_watchlist()
+    prev_map = load_previous_rows()
     codes = [c for c, _, _ in watchlist]
     yf_prices = fetch_prices_batched(codes)
 
@@ -287,11 +305,15 @@ def main() -> None:
     latest_date = str(latest_json.get("updated_at", "") or "")
     for code, name, sector in watchlist:
         lj = latest_map.get(code, {})
-        lj_price = float(lj.get("price", 0.0) or 0.0)
-        price = yf_prices.get(code) or lj_price or 0.0
+        prev = prev_map.get(code, {})
 
-        south_m = to_millions(lj.get("southNet", 0.0))
-        inst_m = to_millions(lj.get("instNet", 0.0))
+        lj_price = float(lj.get("price", 0.0) or 0.0)
+        price = yf_prices.get(code) or lj_price or float(prev.get("price", 0.0) or 0.0)
+
+        has_lj_south = "southNet" in lj and lj.get("southNet") is not None
+        has_lj_inst = "instNet" in lj and lj.get("instNet") is not None
+        south_m = to_millions(lj.get("southNet", 0.0)) if has_lj_south else 0.0
+        inst_m = to_millions(lj.get("instNet", 0.0)) if has_lj_inst else 0.0
 
         if code in north_csv_map:
             n5, n20, n50, d_last = north_csv_map[code]
@@ -301,14 +323,40 @@ def main() -> None:
             n5, n20, n50, d_last = north_hist_map[code]
             if d_last > latest_date:
                 latest_date = d_last
+        elif has_lj_south:
+            n5 = south_m
+            n20 = float(prev.get("north_20d", 0.0) or 0.0)
+            n50 = float(prev.get("north_50d", 0.0) or 0.0)
         else:
-            n5, n20, n50 = south_m, 0.0, 0.0
+            n5 = float(prev.get("north_5d", 0.0) or 0.0)
+            n20 = float(prev.get("north_20d", 0.0) or 0.0)
+            n50 = float(prev.get("north_50d", 0.0) or 0.0)
 
         if code in ccass_hist_map:
             c5, c20, c50 = ccass_hist_map[code]
-        else:
+        elif has_lj_inst or has_lj_south:
             c5 = inst_m if inst_m != 0.0 else south_m
-            c20, c50 = 0.0, 0.0
+            c20 = float(prev.get("ccass_20d", 0.0) or 0.0)
+            c50 = float(prev.get("ccass_50d", 0.0) or 0.0)
+        else:
+            c5 = float(prev.get("ccass_5d", 0.0) or 0.0)
+            c20 = float(prev.get("ccass_20d", 0.0) or 0.0)
+            c50 = float(prev.get("ccass_50d", 0.0) or 0.0)
+
+        # Fallback: 避免 0.0 覆蓋舊值，20D/50D 無歷史時用上一期/5D 保底
+        if n5 == 0.0:
+            n5 = float(prev.get("north_5d", 0.0) or 0.0)
+        if n20 == 0.0:
+            n20 = float(prev.get("north_20d", 0.0) or 0.0) or n5
+        if n50 == 0.0:
+            n50 = float(prev.get("north_50d", 0.0) or 0.0) or n20
+
+        if c5 == 0.0:
+            c5 = float(prev.get("ccass_5d", 0.0) or 0.0)
+        if c20 == 0.0:
+            c20 = float(prev.get("ccass_20d", 0.0) or 0.0) or c5
+        if c50 == 0.0:
+            c50 = float(prev.get("ccass_50d", 0.0) or 0.0) or c20
 
         rows.append({
             "code": code,
@@ -332,9 +380,12 @@ def main() -> None:
     text = json.dumps(payload, ensure_ascii=False, indent=2)
     OUT_DATA.write_text(text, encoding="utf-8")
     OUT_DOCS.write_text(text, encoding="utf-8")
+
+    zero_hsbio = [r["code"] for r in rows if "HSBIO" in r["sector"] and r["north_5d"] == 0.0 and r["ccass_5d"] == 0.0]
     print(
         f"Wrote {len(rows)} rows (latest_map={len(latest_map)}, hist_rows={len(hist_df)}, "
-        f"ccass_hist={len(ccass_hist_map)}, north_hist={len(north_hist_map)}) -> {OUT_DATA} & {OUT_DOCS}"
+        f"ccass_hist={len(ccass_hist_map)}, north_hist={len(north_hist_map)}, "
+        f"zero_hsbio={len(zero_hsbio)}) -> {OUT_DATA} & {OUT_DOCS}"
     )
 
 
