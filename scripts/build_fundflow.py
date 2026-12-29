@@ -112,9 +112,7 @@ def to_millions(val) -> float:
         return 0.0
     if abs(v) >= 1_000_000:
         return round(v / 1_000_000, 2)
-    if abs(v) >= 100_000:
-        return round(v / 1_000_000, 2)
-    if abs(v) >= 50_000:
+    if abs(v) >= 10_000:
         return round(v / 1_000, 2)
     return round(v, 2)
 
