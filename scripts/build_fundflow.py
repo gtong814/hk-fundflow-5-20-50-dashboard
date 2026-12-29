@@ -490,6 +490,10 @@ def main():
         c50 = shares_to_millions(hw.get("ccass_50d_sh"), px)
         if c20 is None and code in local_20d:
             c20 = local_20d[code]
+        if n5 is not None and abs(n5) > 500:
+            n5 = None
+        if c5 is not None and abs(c5) > 1000:
+            c5 = None
 
         persistence, phase, color, note = build_rotation_tags(c5, c20, c50, n5, n20, price_stale)
 
