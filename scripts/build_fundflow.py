@@ -15,6 +15,15 @@ OUT_DOCS = ROOT / "docs" / "fundflow_5_20_50.json"
 REMOTE_LATEST_JSON = "https://raw.githubusercontent.com/gtong814/hk-ccass-dashboard2/main/data/latest.json"
 REMOTE_CCASS_RAW_BASE = "https://raw.githubusercontent.com/gtong814/hk-ccass-alert/main/data"
 REMOTE_HISTORY_CSV = f"{REMOTE_CCASS_RAW_BASE}/ccass_history.csv"
+REMOTE_HISTORY_JSON_CANDIDATES = [
+    f"{REMOTE_CCASS_RAW_BASE}/history_summary.json",
+    f"{REMOTE_CCASS_RAW_BASE}/data/history_summary.json",
+    "https://raw.githubusercontent.com/gtong814/hk-ccass-alert/main/history_summary.json",
+]
+REMOTE_HISTORY_CSV_CANDIDATES = [
+    REMOTE_HISTORY_CSV,
+    f"{REMOTE_CCASS_RAW_BASE}/data/ccass_history.csv",
+]
 SOUTH_SEATS = {"A00003", "A00004"}
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -82,7 +91,6 @@ def to_millions(val):
     v = safe_float(val)
     if v is None:
         return None
-    # 僅作安全量級保護，避免極端異常值撑爆 JSON
     if abs(v) >= 1_000_000:
         return round(v / 1_000_000, 2)
     if abs(v) >= 100_000:
@@ -209,7 +217,10 @@ def fetch_prices(codes: list[str]) -> dict[str, float]:
 def fetch_json(url: str) -> dict:
     try:
         r = requests.get(url, timeout=15)
-        return r.json() if r.ok else {}
+        if not r.ok:
+            return {}
+        data = r.json()
+        return data if isinstance(data, dict) else {"rows": data}
     except Exception:
         return {}
 
@@ -245,10 +256,52 @@ def parse_ccass_df(df: pd.DataFrame) -> tuple[dict[str, float], dict[str, float]
     return hold_map, chg_map, last_date
 
 
+def _pick_num(d: dict, keys: list[str]):
+    for k in keys:
+        if k in d and d[k] not in (None, ""):
+            v = safe_float(d[k])
+            if v is not None:
+                return v
+    return None
+
+
 def load_history_windows() -> dict[str, dict[str, float | None]]:
-    hdf = fetch_csv_text(REMOTE_HISTORY_CSV)
+    for url in REMOTE_HISTORY_JSON_CANDIDATES:
+        data = fetch_json(url)
+        items = data.get("rows") or data.get("stocks") or []
+        if isinstance(data, dict) and not items:
+            items = [
+                {"code": k, **(v if isinstance(v, dict) else {})}
+                for k, v in data.items()
+                if k != "updated_at"
+            ]
+        if items:
+            out = {}
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                code = norm_code(it.get("code") or it.get("stock_code") or it.get("ticker") or "")
+                if not code:
+                    continue
+                out[code] = {
+                    "north_5d_sh": _pick_num(it, ["north_5d_sh", "south_5d_sh", "north_5d"]),
+                    "north_20d_sh": _pick_num(it, ["north_20d_sh", "south_20d_sh", "north_20d"]),
+                    "north_50d_sh": _pick_num(it, ["north_50d_sh", "south_50d_sh", "north_50d"]),
+                    "ccass_5d_sh": _pick_num(it, ["ccass_5d_sh", "ccass_5d"]),
+                    "ccass_20d_sh": _pick_num(it, ["ccass_20d_sh", "ccass_20d"]),
+                    "ccass_50d_sh": _pick_num(it, ["ccass_50d_sh", "ccass_50d"]),
+                }
+            if out:
+                return out
+
+    hdf = pd.DataFrame()
+    for url in REMOTE_HISTORY_CSV_CANDIDATES:
+        hdf = fetch_csv_text(url)
+        if not hdf.empty:
+            break
     if hdf.empty:
         return {}
+
     code_col = next((c for c in ["code", "stock_code", "ticker"] if c in hdf.columns), None)
     date_col = next((c for c in ["date", "最後持股"] if c in hdf.columns), None)
     seat_col = next((c for c in ["participant_id", "seat", "中央結算系統編號"] if c in hdf.columns), None)
