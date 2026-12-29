@@ -27,10 +27,9 @@ jobs:
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
-          else
-            pip install pandas numpy requests
           fi
-          python -c "import pandas; print(pandas.__version__)"
+          pip install pandas numpy requests yfinance
+          python -c "import pandas, yfinance; print(pandas.__version__, yfinance.__version__)"
 
 
       - name: Build fundflow JSON
