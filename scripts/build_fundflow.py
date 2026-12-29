@@ -78,7 +78,6 @@ def to_millions(val):
 
 
 def build_rotation_tags(c5, c20, c50, n5, n20):
-    """將 5D/20D/50D 資金流轉成簡單中文標籤（綠升紅跌語義）。"""
     vals = [v for v in (c5, c20, n5, n20) if v is not None]
     if not vals:
         return "數據不足", "待觀察", "amber", "未有足夠 CCASS 歷史"
@@ -109,6 +108,40 @@ def build_rotation_tags(c5, c20, c50, n5, n20):
         note = "短中期資金仍偏弱"
 
     return persistence, phase, color, note
+
+
+def build_sectors_summary(rows: list[dict]) -> list[dict]:
+    grouped: dict[str, dict] = {}
+    for r in rows:
+        sec = r.get("sector") or "未分類"
+        if sec not in grouped:
+            grouped[sec] = {
+                "sector": sec,
+                "total": 0,
+                "persistent_inflow": 0,
+                "low_rotation": 0,
+                "outflow_or_fade": 0,
+                "sum_ccass_5d": 0.0,
+                "sum_north_5d": 0.0,
+            }
+        g = grouped[sec]
+        g["total"] += 1
+        if r.get("flow_persistence") == "持續流入":
+            g["persistent_inflow"] += 1
+        if r.get("rotation_phase") == "低位換馬":
+            g["low_rotation"] += 1
+        if r.get("flow_persistence") in ("持續流出", "高位退潮"):
+            g["outflow_or_fade"] += 1
+        if r.get("ccass_5d") is not None:
+            g["sum_ccass_5d"] = round(g["sum_ccass_5d"] + float(r["ccass_5d"]), 2)
+        if r.get("north_5d") is not None:
+            g["sum_north_5d"] = round(g["sum_north_5d"] + float(r["north_5d"]), 2)
+
+    return sorted(
+        grouped.values(),
+        key=lambda x: (x["persistent_inflow"], x["low_rotation"], x["sum_ccass_5d"]),
+        reverse=True,
+    )
 
 
 def fetch_prices(codes: list[str]) -> dict[str, float]:
@@ -323,9 +356,11 @@ def main():
             "rotation_note": note,
         })
 
+    sectors_summary = build_sectors_summary(rows)
     now_hkt = pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT")
     payload = {
         "updated_at": f"{now_hkt} (ccass:{latest_date})" if latest_date else now_hkt,
+        "sectors_summary": sectors_summary,
         "rows": rows,
     }
     text = json.dumps(payload, ensure_ascii=False, indent=2)
