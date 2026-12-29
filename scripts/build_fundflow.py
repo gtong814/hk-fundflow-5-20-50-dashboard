@@ -5,115 +5,19 @@ import yfinance as yf
 
 ROOT = Path(__file__).resolve().parents[1]
 CCASS_DIR = ROOT / "data" / "ccass"
+CCASS_HIST_CSV = ROOT / "data" / "ccass_history.csv"
 NORTH_CSV = ROOT / "data" / "north_history.csv"
 OUT_DATA = ROOT / "data" / "fundflow_5_20_50.json"
 OUT_DOCS = ROOT / "docs" / "fundflow_5_20_50.json"
 
-RAW_WATCHLIST = [
-    # --- 原有核心監控股 ---
-    ("02899", "紫金礦業", "黃金/資源"),
-    ("06693", "赤峰黃金", "黃金/資源"),
-    ("02800", "盈富基金", "指數 ETF"),
-    ("00700", "騰訊控股", "科技互聯網"),
-    ("02276", "康耐特光學", "光學/科技"),
-    ("09988", "阿里巴巴-W", "科技互聯網"),
-    # --- 恒生生物科技指數 (HSBIO) 30 隻成份股 ---
-    ("06160", "百濟神州", "生科醫藥 (HSBIO)"),
-    ("02359", "藥明康德", "生科醫藥 (HSBIO)"),
-    ("02269", "藥明生物", "生科醫藥 (HSBIO)"),
-    ("01801", "信達生物", "生科醫藥 (HSBIO)"),
-    ("01093", "石藥集團", "生科醫藥 (HSBIO)"),
-    ("01177", "中國生物製藥", "生科醫藥 (HSBIO)"),
-    ("03692", "翰森製藥", "生科醫藥 (HSBIO)"),
-    ("01548", "金斯瑞生物科技", "生科醫藥 (HSBIO)"),
-    ("09926", "康方生物", "生科醫藥 (HSBIO)"),
-    ("06990", "科倫博泰生物", "生科醫藥 (HSBIO)"),
-    ("01530", "三生製藥", "生科醫藥 (HSBIO)"),
-    ("02268", "藥明合聯", "生科醫藥 (HSBIO)"),
-    ("09688", "再鼎醫藥", "生科醫藥 (HSBIO)"),
-    ("06618", "京東健康", "生科醫藥 (HSBIO)"),
-    ("02228", "晶泰控股", "生科醫藥 (HSBIO)"),
-    ("03696", "英矽智能", "生科醫藥 (HSBIO)"),
-    ("09969", "諾誠健華", "生科醫藥 (HSBIO)"),
-    ("00867", "康哲藥業", "生科醫藥 (HSBIO)"),
-    ("01099", "國藥控股", "生科醫藥 (HSBIO)"),
-    ("02252", "微創機器人-B", "生科醫藥 (HSBIO)"),
-    ("02096", "先聲藥業", "生科醫藥 (HSBIO)"),
-    ("06855", "亞盛醫藥", "生科醫藥 (HSBIO)"),
-    ("00241", "阿里健康", "生科醫藥 (HSBIO)"),
-    ("03320", "華潤醫藥", "生科醫藥 (HSBIO)"),
-    ("03933", "聯邦制藥", "生科醫藥 (HSBIO)"),
-    ("00853", "微創醫療", "生科醫藥 (HSBIO)"),
-    ("01066", "威高股份", "生科醫藥 (HSBIO)"),
-    ("09606", "映恩生物-B", "生科醫藥 (HSBIO)"),
-    ("00512", "遠大醫藥", "生科醫藥 (HSBIO)"),
-    ("02526", "德適-B", "生科醫藥 (HSBIO)"),
-    # --- 機器人 / AI 產業鏈 (本體) ---
-    ("09880", "優必選", "本體"),
-    ("02432", "越疆", "本體"),
-    ("02590", "極智嘉-W", "本體"),
-    ("03275", "微億智造", "本體"),
-    ("06600", "臥安機械人", "本體"),
-    ("02563", "樂動機器人", "本體"),
-    ("02675", "精鋒醫療-B", "本體"),
-    # --- 機器人 / AI 產業鏈 (零部件) ---
-    ("03952", "來福諧波", "零部件"),
-    ("02050", "三花智控", "零部件"),
-    ("02692", "兆威機電", "零部件"),
-    ("00179", "德昌電機控股", "零部件"),
-    ("00425", "敏實集團", "零部件"),
-    ("00558", "力勁科技", "零部件"),
-    ("01316", "耐世特", "零部件"),
-    ("01286", "鷹普精密", "零部件"),
-    # --- 機器人 / AI 產業鏈 (感測器) ---
-    ("02498", "速騰聚創", "感測器"),
-    ("02525", "禾賽-W", "感測器"),
-    ("02382", "舜宇光學科技", "感測器"),
-    ("02018", "瑞聲科技", "感測器"),
-    ("01478", "丘鈦科技", "感測器"),
-    ("01415", "高偉電子", "感測器"),
-    ("06088", "鴻騰精密", "感測器"),
-    # --- 機器人 / AI 產業鏈 (AI晶片) ---
-    ("09660", "地平線機器人-W", "AI晶片"),
-    ("02533", "黑芝麻智能", "AI晶片"),
-    ("00020", "商湯-W", "AI晶片"),
-    ("00068", "群核科技", "AI晶片"),
-    ("02121", "創新奇智", "AI晶片"),
-    ("06682", "第四範式", "AI晶片"),
-    ("06810", "商米科技-W", "AI晶片"),
-    ("01392", "海清智元", "AI晶片"),
-    # --- 機器人 / AI 產業鏈 (自動化) ---
-    ("01651", "津上機床中國", "自動化"),
-    ("01882", "海天國際", "自動化"),
-    ("01157", "中聯重科", "自動化"),
-    ("00631", "三一國際", "自動化"),
-    ("00285", "比亞迪電子", "自動化"),
-    # --- 機器人 / AI 產業鏈 (跨界生態) ---
-    ("09868", "小鵬汽車-W", "跨界生態"),
-    ("01810", "小米集團-W", "跨界生態"),
-    ("02015", "理想汽車-W", "跨界生態"),
-    ("00175", "吉利汽車", "跨界生態"),
-    ("01211", "比亞迪股份", "跨界生態"),
-    ("00697", "首程控股", "跨界生態"),
-    ("00992", "聯想集團", "跨界生態"),
-]
+
+def norm_code(val) -> str:
+    s = str(val).strip().replace(".HK", "").replace(".hk", "")
+    digits = "".join(ch for ch in s if ch.isdigit())
+    return digits.zfill(5) if digits else s
 
 
-def dedup_watchlist(items):
-    seen = set()
-    out = []
-    for code, name, sector in items:
-        c = str(code).strip().zfill(5)
-        if c not in seen:
-            seen.add(c)
-            out.append((c, name, sector))
-    return out
-
-
-WATCHLIST = dedup_watchlist(RAW_WATCHLIST)
-
-
-def fetch_latest_prices(codes: list[str], batch_size: int = 36) -> dict[str, float]:
+def fetch_prices_batched(codes: list[str], batch_size: int = 36) -> dict[str, float]:
     prices: dict[str, float] = {}
     for i in range(0, len(codes), batch_size):
         chunk = codes[i : i + batch_size]
@@ -147,79 +51,179 @@ def fetch_latest_prices(codes: list[str], batch_size: int = 36) -> dict[str, flo
     return prices
 
 
-def calc_ccass_windows(code: str) -> tuple[float, float, float, float]:
+def try_fetch_akshare_north(codes: list[str]) -> dict[str, tuple[float, float, float, str]]:
+    """嘗試以 akshare 抓取港股通個股淨買入序列；若來源變動或逾時則安全回傳空字典。"""
+    north_map: dict[str, tuple[float, float, float, str]] = {}
+    try:
+        import akshare as ak  # type: ignore
+
+        for fn_name in ("stock_hsgt_hold_stock_em", "stock_hk_ggt_components_em"):
+            if not hasattr(ak, fn_name):
+                continue
+            try:
+                df = getattr(ak, fn_name)()
+                if df is None or df.empty:
+                    continue
+                code_col = next((c for c in ["代码", "證券代碼", "code", "symbol"] if c in df.columns), None)
+                net_col = next((c for c in ["今日增持市值", "净买入额", "淨買入", "增持市值"] if c in df.columns), None)
+                if code_col and net_col:
+                    tmp = df.copy()
+                    tmp["_code"] = tmp[code_col].apply(norm_code)
+                    tmp["_val"] = pd.to_numeric(tmp[net_col], errors="coerce").fillna(0.0)
+                    today_str = pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d")
+                    for code, g in tmp.groupby("_code"):
+                        if code in codes:
+                            val = round(float(g["_val"].sum()) / 1e6 if abs(float(g["_val"].iloc[0])) > 1e5 else float(g["_val"].sum()), 2)
+                            north_map[code] = (val, val, val, today_str)
+                    if north_map:
+                        return north_map
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return north_map
+
+
+def calc_ccass_from_history(hist_df: pd.DataFrame) -> dict[str, tuple[float, float, float, float]]:
+    result: dict[str, tuple[float, float, float, float]] = {}
+    if hist_df.empty:
+        return result
+    code_col = next((c for c in ["code", "symbol", "stock_code"] if c in hist_df.columns), None)
+    if not code_col:
+        return result
+    df = hist_df.copy()
+    df["_code"] = df[code_col].apply(norm_code)
+    if "date" in df.columns:
+        df = df.sort_values("date")
+
+    for code, g in df.groupby("_code"):
+        price = 0.0
+        if "close" in g.columns:
+            c_vals = pd.to_numeric(g["close"], errors="coerce").dropna()
+            if not c_vals.empty:
+                price = float(c_vals.iloc[-1])
+        if "net_m" in g.columns:
+            s = pd.to_numeric(g["net_m"], errors="coerce").fillna(0.0)
+        elif "shares" in g.columns:
+            shares = pd.to_numeric(g["shares"], errors="coerce")
+            close = pd.to_numeric(g["close"], errors="coerce") if "close" in g.columns else pd.Series(price, index=g.index)
+            s = ((shares.diff() * close) / 1e6).fillna(0.0)
+        else:
+            s = pd.Series([0.0])
+        result[code] = (
+            round(price, 2),
+            round(float(s.tail(5).sum()), 2),
+            round(float(s.tail(20).sum()), 2),
+            round(float(s.tail(50).sum()), 2),
+        )
+    return result
+
+
+def calc_ccass_per_file(code: str) -> tuple[float, float, float, float]:
     path = CCASS_DIR / f"{code}_ccass.csv"
     if not path.exists():
         return 0.0, 0.0, 0.0, 0.0
-    df = pd.read_csv(path).sort_values("date")
+    df = pd.read_csv(path)
+    if "date" in df.columns:
+        df = df.sort_values("date")
+    price = (
+        float(pd.to_numeric(df["close"], errors="coerce").dropna().iloc[-1])
+        if "close" in df.columns and not df["close"].dropna().empty
+        else 0.0
+    )
     if "net_m" in df.columns:
         s = pd.to_numeric(df["net_m"], errors="coerce").fillna(0.0)
-        price = (
-            float(pd.to_numeric(df.get("close", 0), errors="coerce").dropna().iloc[-1])
-            if "close" in df.columns and not df["close"].dropna().empty
-            else 0.0
-        )
-    else:
+    elif "shares" in df.columns:
         shares = pd.to_numeric(df["shares"], errors="coerce")
-        close = pd.to_numeric(df["close"], errors="coerce")
-        diff_m = (shares.diff() * close) / 1e6
-        s = diff_m.fillna(0.0)
-        price = float(close.dropna().iloc[-1]) if not close.dropna().empty else 0.0
-
-    def roll_sum(n: int) -> float:
-        return round(float(s.tail(n).sum()), 2) if len(s) >= 1 else 0.0
-
-    return round(price, 2), roll_sum(5), roll_sum(20), roll_sum(50)
+        close = pd.to_numeric(df["close"], errors="coerce") if "close" in df.columns else pd.Series(price, index=df.index)
+        s = ((shares.diff() * close) / 1e6).fillna(0.0)
+    else:
+        return round(price, 2), 0.0, 0.0, 0.0
+    return (
+        round(price, 2),
+        round(float(s.tail(5).sum()), 2),
+        round(float(s.tail(20).sum()), 2),
+        round(float(s.tail(50).sum()), 2),
+    )
 
 
 def main() -> None:
-    codes = [c for c, _, _ in WATCHLIST]
-    yf_prices = fetch_latest_prices(codes)
+    if not OUT_DATA.exists():
+        raise FileNotFoundError("找不到 data/fundflow_5_20_50.json")
 
-    north_df = pd.DataFrame(columns=["date", "code", "north_net_m"])
+    payload = json.loads(OUT_DATA.read_text(encoding="utf-8"))
+    existing_rows = payload.get("rows", [])
+    codes = [norm_code(r.get("code", "")) for r in existing_rows]
+
+    yf_prices = fetch_prices_batched(codes)
+
+    ccass_hist_map: dict[str, tuple[float, float, float, float]] = {}
+    if CCASS_HIST_CSV.exists():
+        ccass_hist_map = calc_ccass_from_history(pd.read_csv(CCASS_HIST_CSV))
+
+    north_map: dict[str, tuple[float, float, float, str]] = {}
     if NORTH_CSV.exists():
-        north_df = pd.read_csv(NORTH_CSV)
-        north_df["code"] = north_df["code"].astype(str).str.zfill(5)
-        north_df = north_df.sort_values("date")
+        ndf = pd.read_csv(NORTH_CSV)
+        code_col = next((c for c in ["code", "symbol", "stock_code"] if c in ndf.columns), ndf.columns[1] if len(ndf.columns) > 1 else ndf.columns[0])
+        val_col = next((c for c in ["north_net_m", "net_m", "net_inflow"] if c in ndf.columns), None)
+        if val_col:
+            ndf["_code"] = ndf[code_col].apply(norm_code)
+            if "date" in ndf.columns:
+                ndf = ndf.sort_values("date")
+            for code, g in ndf.groupby("_code"):
+                ns = pd.to_numeric(g[val_col], errors="coerce").fillna(0.0)
+                d_last = str(g["date"].iloc[-1]) if "date" in g.columns and not g.empty else ""
+                north_map[code] = (
+                    round(float(ns.tail(5).sum()), 2),
+                    round(float(ns.tail(20).sum()), 2),
+                    round(float(ns.tail(50).sum()), 2),
+                    d_last,
+                )
+
+    ak_north = try_fetch_akshare_north(codes)
 
     rows = []
     latest_date = ""
-    for code, name, sector in WATCHLIST:
-        csv_price, c5, c20, c50 = calc_ccass_windows(code)
-        price = yf_prices.get(code) or csv_price or 0.0
-
-        sub = north_df[north_df["code"] == code]
-        if not sub.empty:
-            ns = pd.to_numeric(sub["north_net_m"], errors="coerce").fillna(0.0)
-            n5 = round(float(ns.tail(5).sum()), 2)
-            n20 = round(float(ns.tail(20).sum()), 2)
-            n50 = round(float(ns.tail(50).sum()), 2)
-            d_last = str(sub["date"].iloc[-1])
-            if d_last > latest_date:
-                latest_date = d_last
+    for r in existing_rows:
+        code = norm_code(r.get("code", ""))
+        if code in ccass_hist_map:
+            csv_price, c5, c20, c50 = ccass_hist_map[code]
         else:
-            n5 = n20 = n50 = 0.0
+            csv_price, c5, c20, c50 = calc_ccass_per_file(code)
+
+        if code in north_map:
+            n5, n20, n50, d_last = north_map[code]
+        elif code in ak_north:
+            n5, n20, n50, d_last = ak_north[code]
+        else:
+            n5 = float(r.get("north_5d", 0.0) or 0.0)
+            n20 = float(r.get("north_20d", 0.0) or 0.0)
+            n50 = float(r.get("north_50d", 0.0) or 0.0)
+            d_last = ""
+
+        if d_last > latest_date:
+            latest_date = d_last
+
+        price = yf_prices.get(code) or csv_price or float(r.get("price", 0.0) or 0.0)
 
         rows.append({
             "code": code,
-            "name": name,
-            "sector": sector,
-            "price": price,
-            "north_5d": n5,
-            "north_20d": n20,
-            "north_50d": n50,
+            "name": r.get("name", code),
+            "sector": r.get("sector", "港股"),
+            "price": round(price, 2),
+            "north_5d": round(n5, 2),
+            "north_20d": round(n20, 2),
+            "north_50d": round(n50, 2),
             "ccass_5d": c5,
             "ccass_20d": c20,
             "ccass_50d": c50,
         })
 
-    payload = {
-        "updated_at": latest_date or pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT"),
-        "rows": rows,
-    }
+    payload["updated_at"] = latest_date or pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT")
+    payload["rows"] = rows
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
     OUT_DATA.parent.mkdir(parents=True, exist_ok=True)
     OUT_DOCS.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(payload, ensure_ascii=False, indent=2)
     OUT_DATA.write_text(text, encoding="utf-8")
     OUT_DOCS.write_text(text, encoding="utf-8")
     print(f"Wrote {len(rows)} rows -> {OUT_DATA} & {OUT_DOCS}")
