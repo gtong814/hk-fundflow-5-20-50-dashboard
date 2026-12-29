@@ -163,7 +163,7 @@
 
   <script>
     const FALLBACK_DATA = {
-      updated_at: "範例資料（請放入 data.json 自動覆蓋）",
+      updated_at: "範例資料（等待 fundflow_5_20_50.json 覆蓋）",
       rows: [
         { code: "02899", name: "紫金礦業", sector: "黃金/資源", price: 16.82, north_5d: 312.4, north_20d: 845.2, north_50d: 1620.8, ccass_5d: 268.0, ccass_20d: 790.5, ccass_50d: 1495.2 },
         { code: "06693", name: "赤峰黃金", sector: "黃金/資源", price: 24.50, north_5d: 96.5, north_20d: 210.3, north_50d: -42.1, ccass_5d: 84.2, ccass_20d: 195.0, ccass_50d: 18.6 },
@@ -173,6 +173,11 @@
         { code: "09880", name: "優必選", sector: "機器人", price: 94.2, north_5d: 58.4, north_20d: -42.0, north_50d: 115.0, ccass_5d: 61.0, ccass_20d: -18.5, ccass_50d: 98.4 }
       ]
     };
+
+    const DATA_URLS = [
+      "./data/fundflow_5_20_50.json",
+      "./docs/fundflow_5_20_50.json"
+    ];
 
     let allRows = [];
     let stateFilter = "ALL";
@@ -279,15 +284,24 @@
       });
     }
 
+    async function loadJsonWithFallback() {
+      for (const url of DATA_URLS) {
+        try {
+          const res = await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" });
+          if (res.ok) {
+            const json = await res.json();
+            if (Array.isArray(json.rows)) return { data: json, source: url };
+          }
+        } catch (_) {}
+      }
+      return { data: FALLBACK_DATA, source: "FALLBACK" };
+    }
+
     async function boot() {
-      let data = FALLBACK_DATA;
-      try {
-        const res = await fetch("./data.json", { cache: "no-store" });
-        if (res.ok) data = await res.json();
-      } catch (_) {}
+      const { data, source } = await loadJsonWithFallback();
       allRows = enrich(data.rows || []);
       document.getElementById("metaInfo").textContent =
-        `單位：百萬港元 (HK$M) ｜ 配色：綠升紅跌 ｜ 更新時間：${data.updated_at || "未知"}`;
+        `單位：百萬港元 (HK$M) ｜ 配色：綠升紅跌 ｜ 來源：${source} ｜ 更新時間：${data.updated_at || "未知"}`;
       initControls();
       renderTable();
     }
