@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29 17:05 HKT (ccass:2026-12-28)",
+  "updated_at": "2026-12-29 18:09 HKT (ccass:2026-12-28)",
   "stale_price_count": 0,
   "sectors_summary": [
     {
@@ -44,7 +44,7 @@
       "reference_only_5d": 2,
       "stale_price_count": 0,
       "sum_ccass_5d": 13.11,
-      "sum_north_5d": -630.72
+      "sum_north_5d": -4.63
     },
     {
       "sector": "生科醫藥 (HSBIO)",
@@ -189,7 +189,7 @@
       "price": 348.2,
       "price_stale": false,
       "price_source": "yfinance",
-      "north_5d": -626.09,
+      "north_5d": null,
       "north_20d": null,
       "north_50d": null,
       "ccass_5d": 2.18,
