@@ -11,6 +11,7 @@ import yfinance as yf
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DATA = ROOT / "data" / "fundflow_5_20_50.json"
 OUT_DOCS = ROOT / "docs" / "fundflow_5_20_50.json"
+HISTORY_LOCAL_CSV = ROOT / "data" / "ccass_history.csv"
 
 REMOTE_LATEST_JSON = "https://raw.githubusercontent.com/gtong814/hk-ccass-dashboard2/main/data/latest.json"
 REMOTE_CCASS_RAW_BASE = "https://raw.githubusercontent.com/gtong814/hk-ccass-alert/main/data"
@@ -348,6 +349,53 @@ def load_history_windows() -> dict[str, dict[str, float | None]]:
     return result
 
 
+def load_local_20d_ccass() -> dict[str, float]:
+    if not HISTORY_LOCAL_CSV.exists():
+        return {}
+    try:
+        df = pd.read_csv(HISTORY_LOCAL_CSV)
+        if df.empty or "code" not in df.columns or "ccass_5d" not in df.columns:
+            return {}
+        df["code"] = df["code"].map(norm_code)
+        df["date"] = pd.to_datetime(df["date"], errors="coerce")
+        df = df.dropna(subset=["date"]).sort_values("date")
+        out = {}
+        for code, g in df.groupby("code"):
+            if g["date"].nunique() >= 20:
+                s = pd.to_numeric(g["ccass_5d"], errors="coerce").dropna().tail(20)
+                if not s.empty:
+                    out[code] = round(float(s.sum()), 2)
+        return out
+    except Exception:
+        return {}
+
+
+def append_local_history(rows: list[dict], run_date: str):
+    if not rows or not run_date:
+        return
+    new_df = pd.DataFrame([
+        {
+            "date": run_date,
+            "code": r.get("code"),
+            "price": r.get("price"),
+            "ccass_5d": r.get("ccass_5d"),
+            "north_5d": r.get("north_5d"),
+        }
+        for r in rows
+    ])
+    if HISTORY_LOCAL_CSV.exists():
+        try:
+            old_df = pd.read_csv(HISTORY_LOCAL_CSV)
+            df = pd.concat([old_df, new_df], ignore_index=True)
+            df = df.drop_duplicates(subset=["date", "code"], keep="last")
+        except Exception:
+            df = new_df
+    else:
+        df = new_df
+    HISTORY_LOCAL_CSV.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(HISTORY_LOCAL_CSV, index=False, encoding="utf-8")
+
+
 def fetch_stock_ccass_pair(code: str, price: float | None):
     d_url = f"{REMOTE_CCASS_RAW_BASE}/{code}_daily.csv"
     p_url = f"{REMOTE_CCASS_RAW_BASE}/{code}_prev.csv"
@@ -386,6 +434,7 @@ def main():
         if norm_code(it.get("code", ""))
     }
     history_windows = load_history_windows()
+    local_20d = load_local_20d_ccass()
 
     ccass_pair_map: dict[str, tuple[float | None, float | None, str]] = {}
     with ThreadPoolExecutor(max_workers=10) as ex:
@@ -439,6 +488,8 @@ def main():
         n50 = shares_to_millions(hw.get("north_50d_sh"), px)
         c20 = shares_to_millions(hw.get("ccass_20d_sh"), px)
         c50 = shares_to_millions(hw.get("ccass_50d_sh"), px)
+        if c20 is None and code in local_20d:
+            c20 = local_20d[code]
 
         persistence, phase, color, note = build_rotation_tags(c5, c20, c50, n5, n20, price_stale)
 
@@ -464,6 +515,9 @@ def main():
 
     sectors_summary = build_sectors_summary(rows)
     now_hkt = pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT")
+    run_date = latest_date or pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d")
+    append_local_history(rows, run_date)
+
     payload = {
         "updated_at": f"{now_hkt} (ccass:{latest_date})" if latest_date else now_hkt,
         "stale_price_count": stale_price_count,
@@ -478,7 +532,7 @@ def main():
     print(
         f"Wrote {len(rows)} rows "
         f"(ccass_pairs_matched={matched_pairs}, stale_prices={stale_price_count}, "
-        f"latest_map={len(latest_map)}, history_codes={len(history_windows)})"
+        f"local_20d_ready={len(local_20d)}, latest_map={len(latest_map)}, history_codes={len(history_windows)})"
     )
 
 
