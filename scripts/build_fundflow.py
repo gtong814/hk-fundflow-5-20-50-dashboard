@@ -1,4 +1,5 @@
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from io import StringIO
 from pathlib import Path
@@ -15,6 +16,7 @@ REMOTE_LATEST_JSON = "https://raw.githubusercontent.com/gtong814/hk-ccass-dashbo
 REMOTE_CCASS_RAW_BASE = "https://raw.githubusercontent.com/gtong814/hk-ccass-alert/main/data"
 REMOTE_HISTORY_CSV = f"{REMOTE_CCASS_RAW_BASE}/ccass_history.csv"
 SOUTH_SEATS = {"A00003", "A00004"}
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 RAW_WATCHLIST = [
     ("02899", "紫金礦業", "黃金/資源"), ("06693", "赤峰黃金", "黃金/資源"),
@@ -64,50 +66,63 @@ def norm_code(val) -> str:
     return digits.zfill(5) if digits else str(val).strip()
 
 
-def to_millions(val):
+def safe_float(val) -> float | None:
     if val is None or val == "":
         return None
-    v = float(val)
+    try:
+        v = float(val)
+    except (TypeError, ValueError):
+        return None
     if np.isnan(v) or np.isinf(v):
         return None
+    return v
+
+
+def to_millions(val):
+    v = safe_float(val)
+    if v is None:
+        return None
+    # 僅作安全量級保護，避免極端異常值撑爆 JSON
     if abs(v) >= 1_000_000:
         return round(v / 1_000_000, 2)
-    if abs(v) >= 10_000:
+    if abs(v) >= 100_000:
         return round(v / 1_000, 2)
     return round(v, 2)
 
 
-def build_rotation_tags(c5, c20, c50, n5, n20):
-    vals = [v for v in (c5, c20, n5, n20) if v is not None]
-    if not vals:
-        return "數據不足", "待觀察", "amber", "未有足夠 CCASS 歷史"
+def shares_to_millions(shares, price: float | None):
+    sh = safe_float(shares)
+    px = safe_float(price)
+    if sh is None or px is None or px <= 0:
+        return None
+    return round(sh * px / 1e6, 2)
 
-    f5 = float(c5 if c5 is not None else (n5 or 0.0))
-    f20 = float(c20 if c20 is not None else (n20 or 0.0))
-    f50 = float(c50 if c50 is not None else f20)
 
-    if f5 > 0 and f20 > 0:
+def build_rotation_tags(c5, c20, c50, n5, n20, price_stale: bool):
+    f5 = safe_float(c5 if c5 is not None else n5)
+    f20 = safe_float(c20 if c20 is not None else n20)
+    f50 = safe_float(c50)
+
+    if f5 is None and f20 is None:
+        return "數據不足", "待觀察", "amber", "缺少 CCASS 與北水數據"
+
+    if f20 is None:
+        if f5 is not None and f5 > 0:
+            return "僅5D參考", "短線回流", "amber", "缺 20D 歷史，暫不判主升"
+        if f5 is not None and f5 < 0:
+            return "僅5D參考", "弱勢流出", "red", "缺 20D 歷史，5D 偏弱"
+        return "僅5D參考", "待觀察", "amber", "缺 20D 歷史，5D 持平"
+
+    stale_suffix = "（停牌/舊價參考）" if price_stale else ""
+    if f5 is not None and f5 > 0 and f20 > 0:
         persistence = "持續流入" if (f5 / 5.0) >= (f20 / 20.0) * 0.8 else "流入放緩"
-        phase = "主升吸籌" if f50 >= 0 else "低位換馬"
-        color = "green"
-        note = "5D 與 20D 同步吸納"
-    elif f5 > 0 and f20 <= 0:
-        persistence = "短線回流"
-        phase = "低位換馬"
-        color = "amber"
-        note = "近 5 日轉正，留意是否一日遊"
-    elif f5 <= 0 and f20 > 0:
-        persistence = "高位退潮"
-        phase = "動能衰減"
-        color = "red"
-        note = "前期有流入，近 5 日轉走資"
-    else:
-        persistence = "持續流出"
-        phase = "弱勢流出"
-        color = "red"
-        note = "短中期資金仍偏弱"
-
-    return persistence, phase, color, note
+        phase = "主升吸籌" if (f50 is None or f50 >= 0) else "低位換馬"
+        return persistence, phase, "green", f"5D 與 20D 同步吸納{stale_suffix}"
+    if (f5 or 0.0) > 0 and f20 <= 0:
+        return "短線回流", "低位換馬", "amber", f"近 5 日轉正，留意是否一日遊{stale_suffix}"
+    if (f5 or 0.0) <= 0 and f20 > 0:
+        return "高位退潮", "動能衰減", "red", f"前期有流入，近 5 日轉走資{stale_suffix}"
+    return "持續流出", "弱勢流出", "red", f"短中期資金仍偏弱{stale_suffix}"
 
 
 def build_sectors_summary(rows: list[dict]) -> list[dict]:
@@ -121,21 +136,30 @@ def build_sectors_summary(rows: list[dict]) -> list[dict]:
                 "persistent_inflow": 0,
                 "low_rotation": 0,
                 "outflow_or_fade": 0,
+                "reference_only_5d": 0,
+                "stale_price_count": 0,
                 "sum_ccass_5d": 0.0,
                 "sum_north_5d": 0.0,
             }
         g = grouped[sec]
         g["total"] += 1
-        if r.get("flow_persistence") == "持續流入":
+        p = r.get("flow_persistence")
+        if p == "持續流入":
             g["persistent_inflow"] += 1
         if r.get("rotation_phase") == "低位換馬":
             g["low_rotation"] += 1
-        if r.get("flow_persistence") in ("持續流出", "高位退潮"):
+        if p in ("持續流出", "高位退潮"):
             g["outflow_or_fade"] += 1
-        if r.get("ccass_5d") is not None:
-            g["sum_ccass_5d"] = round(g["sum_ccass_5d"] + float(r["ccass_5d"]), 2)
-        if r.get("north_5d") is not None:
-            g["sum_north_5d"] = round(g["sum_north_5d"] + float(r["north_5d"]), 2)
+        if p in ("僅5D參考", "數據不足"):
+            g["reference_only_5d"] += 1
+        if r.get("price_stale"):
+            g["stale_price_count"] += 1
+        c5 = safe_float(r.get("ccass_5d"))
+        n5 = safe_float(r.get("north_5d"))
+        if c5 is not None:
+            g["sum_ccass_5d"] = round(g["sum_ccass_5d"] + c5, 2)
+        if n5 is not None:
+            g["sum_north_5d"] = round(g["sum_north_5d"] + n5, 2)
 
     return sorted(
         grouped.values(),
@@ -166,13 +190,17 @@ def fetch_prices(codes: list[str]) -> dict[str, float]:
             if isinstance(close, pd.Series):
                 s = close.dropna()
                 if not s.empty:
-                    out[chunk[0]] = round(float(s.iloc[-1]), 2)
+                    px = safe_float(s.iloc[-1])
+                    if px and px > 0:
+                        out[chunk[0]] = round(px, 2)
             else:
                 for c, tk in zip(chunk, tickers):
                     if tk in close.columns:
                         s = close[tk].dropna()
                         if not s.empty:
-                            out[c] = round(float(s.iloc[-1]), 2)
+                            px = safe_float(s.iloc[-1])
+                            if px and px > 0:
+                                out[c] = round(px, 2)
         except Exception:
             continue
     return out
@@ -241,11 +269,15 @@ def load_history_windows() -> dict[str, dict[str, float | None]]:
         if len(dates) < 2:
             continue
 
-        def diff_for_window(days: int) -> tuple[float, float]:
+        def diff_for_window(days: int, min_gap_days: int) -> tuple[float | None, float | None]:
             latest_d = dates[-1]
             target_d = latest_d - pd.Timedelta(days=days)
             candidates = [d for d in dates if d <= target_d]
-            base_d = candidates[-1] if candidates else dates[0]
+            if not candidates:
+                return None, None
+            base_d = candidates[-1]
+            if (latest_d - base_d).days < min_gap_days:
+                return None, None
             cur = g[g["_date"] == latest_d].groupby("_seat")["_hold"].sum()
             prev = g[g["_date"] == base_d].groupby("_seat")["_hold"].sum()
             seats = set(cur.index) | set(prev.index)
@@ -253,9 +285,9 @@ def load_history_windows() -> dict[str, dict[str, float | None]]:
             south = sum(float(cur.get(s, 0.0) - prev.get(s, 0.0)) for s in SOUTH_SEATS)
             return south, tot
 
-        n5, c5 = diff_for_window(7)
-        n20, c20 = diff_for_window(28)
-        n50, c50 = diff_for_window(70)
+        n5, c5 = diff_for_window(7, 3)
+        n20, c20 = diff_for_window(28, 12)
+        n50, c50 = diff_for_window(70, 30)
         result[code] = {
             "north_5d_sh": n5, "north_20d_sh": n20, "north_50d_sh": n50,
             "ccass_5d_sh": c5, "ccass_20d_sh": c20, "ccass_50d_sh": c50,
@@ -273,7 +305,7 @@ def fetch_stock_ccass_pair(code: str, price: float | None):
 
     d_hold, d_chg, d_date = parse_ccass_df(ddf)
     p_hold, _, _ = parse_ccass_df(pdf)
-    px = float(price) if price and price > 0 else 0.0
+    px = safe_float(price) or 0.0
 
     if p_hold:
         all_seats = set(d_hold) | set(p_hold)
@@ -309,18 +341,37 @@ def main():
             c, n_val, c_val, d_str = fut.result()
             ccass_pair_map[c] = (n_val, c_val, d_str)
 
-    latest_date = str(latest_json.get("updated_at", "") or "")
+    latest_date = ""
     rows = []
     matched_pairs = 0
+    stale_price_count = 0
+
     for raw_c, name, sector in RAW_WATCHLIST:
         code = norm_code(raw_c)
         lj = latest_map.get(code, {})
-        price = prices.get(code) or lj.get("price")
-        px = float(price) if price is not None and float(price) > 0 else None
+        live_px = safe_float(prices.get(code))
+        fallback_px = safe_float(lj.get("price"))
+
+        if live_px is not None and live_px > 0:
+            px = live_px
+            price_stale = False
+            price_source = "yfinance"
+        elif fallback_px is not None and fallback_px > 0:
+            px = fallback_px
+            price_stale = True
+            price_source = "stale_latest"
+            stale_price_count += 1
+        else:
+            px = None
+            price_stale = True
+            price_source = "missing"
+            stale_price_count += 1
 
         n_pair, c_pair, d_pair = ccass_pair_map.get(code, (None, None, ""))
-        if d_pair and d_pair > latest_date:
-            latest_date = d_pair
+        if d_pair and DATE_RE.match(d_pair[:10]):
+            d_clean = d_pair[:10]
+            if d_clean > latest_date:
+                latest_date = d_clean
 
         if n_pair is not None or c_pair is not None:
             matched_pairs += 1
@@ -331,18 +382,20 @@ def main():
             c5 = to_millions(lj.get("instNet")) if lj.get("instNet") is not None else n5
 
         hw = history_windows.get(code, {})
-        n20 = round(float(hw["north_20d_sh"]) * px / 1e6, 2) if (px and hw.get("north_20d_sh") is not None) else None
-        n50 = round(float(hw["north_50d_sh"]) * px / 1e6, 2) if (px and hw.get("north_50d_sh") is not None) else None
-        c20 = round(float(hw["ccass_20d_sh"]) * px / 1e6, 2) if (px and hw.get("ccass_20d_sh") is not None) else None
-        c50 = round(float(hw["ccass_50d_sh"]) * px / 1e6, 2) if (px and hw.get("ccass_50d_sh") is not None) else None
+        n20 = shares_to_millions(hw.get("north_20d_sh"), px)
+        n50 = shares_to_millions(hw.get("north_50d_sh"), px)
+        c20 = shares_to_millions(hw.get("ccass_20d_sh"), px)
+        c50 = shares_to_millions(hw.get("ccass_50d_sh"), px)
 
-        persistence, phase, color, note = build_rotation_tags(c5, c20, c50, n5, n20)
+        persistence, phase, color, note = build_rotation_tags(c5, c20, c50, n5, n20, price_stale)
 
         rows.append({
             "code": code,
             "name": name,
             "sector": sector,
             "price": round(px, 2) if px is not None else None,
+            "price_stale": price_stale,
+            "price_source": price_source,
             "north_5d": n5,
             "north_20d": n20,
             "north_50d": n50,
@@ -360,6 +413,7 @@ def main():
     now_hkt = pd.Timestamp.now(tz="Asia/Hong_Kong").strftime("%Y-%m-%d %H:%M HKT")
     payload = {
         "updated_at": f"{now_hkt} (ccass:{latest_date})" if latest_date else now_hkt,
+        "stale_price_count": stale_price_count,
         "sectors_summary": sectors_summary,
         "rows": rows,
     }
@@ -370,7 +424,8 @@ def main():
     OUT_DOCS.write_text(text, encoding="utf-8")
     print(
         f"Wrote {len(rows)} rows "
-        f"(ccass_pairs_matched={matched_pairs}, latest_map={len(latest_map)}, history_codes={len(history_windows)})"
+        f"(ccass_pairs_matched={matched_pairs}, stale_prices={stale_price_count}, "
+        f"latest_map={len(latest_map)}, history_codes={len(history_windows)})"
     )
 
 
