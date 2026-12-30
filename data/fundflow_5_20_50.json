@@ -1606,6 +1606,21 @@
       "rotation_phase": "短線回流",
       "flow_badge_color": "amber",
       "rotation_note": "缺 20D 歷史，暫不判主升"
-    }
-  ]
+    },
+    {
+      "code": "01339",
+      "name": "中國人民保險集團",
+      "sector": "內險",
+      "price": null,
+      "price_stale": false,
+      "price_source": "",
+      "flow_persistence": "待觀察",
+      "flow_badge_color": "amber",
+      "rotation_phase": "待觀察",
+      "ccass_5d": null,
+      "ccass_20d": null,
+      "north_5d": null,
+      "rotation_note": "手動新增 1339.HK"
+     }
+   ]
 }
