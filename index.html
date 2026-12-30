@@ -145,7 +145,7 @@
 
     <div class="section-title" id="stockTitle">個股明細（點擊表頭可排序）</div>
     <div class="controls">
-      <input type="text" id="searchInput" placeholder="搜尋代號或名稱（例如 00700）" />
+      <input type="text" id="searchInput" placeholder="搜尋代號或名稱（例如 00700、01339）" />
       <button type="button" class="filter-btn active" data-mode="all">全部</button>
       <button type="button" class="filter-btn" data-mode="persistent">持續流入</button>
       <button type="button" class="filter-btn" data-mode="switch">低位換馬</button>
@@ -176,6 +176,24 @@
   </div>
 
   <script>
+    const EXTRA_STOCKS = [
+      {
+        code: "01339",
+        name: "中國人民保險集團",
+        sector: "內險",
+        price: null,
+        price_stale: false,
+        price_source: "",
+        flow_persistence: "待觀察",
+        flow_badge_color: "amber",
+        rotation_phase: "待觀察",
+        ccass_5d: null,
+        ccass_20d: null,
+        north_5d: null,
+        rotation_note: "手動加入 1339.HK（待 JSON 數據更新）"
+      }
+    ];
+
     let allRows = [];
     let sectorRows = [];
     let filterMode = "all";
@@ -187,8 +205,12 @@
       stock: { key: "ccass_5d", type: "num", dir: "desc" },
     };
 
-    const fmtNum = (v) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "-" : Number(v).toFixed(2);
+    const fmtNum = (v) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v))) ? "-" : Number(v).toFixed(2);
     const numClass = (v) => Number(v) > 0 ? "up" : Number(v) < 0 ? "down" : "";
+
+    function normalizeCode(code) {
+      return String(code || "").trim().toUpperCase().replace(/\.HK$/i, "").padStart(5, "0");
+    }
 
     function badgeHtml(text, color) {
       const cls = color === "green" ? "badge-green" : color === "red" ? "badge-red" : "badge-amber";
@@ -224,6 +246,54 @@
       });
     }
 
+    function mergeExtraStocks(rows) {
+      const existing = new Set((rows || []).map((r) => normalizeCode(r.code)));
+      const merged = [...(rows || [])];
+      for (const extra of EXTRA_STOCKS) {
+        if (!existing.has(normalizeCode(extra.code))) {
+          merged.push({ ...extra });
+        }
+      }
+      return merged;
+    }
+
+    function rebuildSectorsWithExtras(sectorsSummary, rows) {
+      const map = new Map();
+      for (const s of sectorsSummary || []) {
+        const sec = s.sector || "未分類";
+        map.set(sec, { ...s, sector: sec });
+      }
+      const existingCodes = new Set(
+        (sectorsSummary || []).flatMap((s) => Array.isArray(s.codes) ? s.codes.map(normalizeCode) : [])
+      );
+      for (const r of rows || []) {
+        const sec = r.sector || "未分類";
+        if (!map.has(sec)) {
+          map.set(sec, {
+            sector: sec,
+            total: 0,
+            persistent_inflow: 0,
+            low_rotation: 0,
+            outflow_or_fade: 0,
+            sum_ccass_5d: 0,
+            sum_north_5d: 0
+          });
+        }
+        const norm = normalizeCode(r.code);
+        const isExtra = EXTRA_STOCKS.some((e) => normalizeCode(e.code) === norm);
+        if (isExtra && !existingCodes.has(norm)) {
+          const entry = map.get(sec);
+          entry.total = (Number(entry.total) || 0) + 1;
+          if (r.flow_persistence === "持續流入") entry.persistent_inflow = (Number(entry.persistent_inflow) || 0) + 1;
+          else if (r.rotation_phase === "低位換馬" || r.flow_persistence === "短線回流") entry.low_rotation = (Number(entry.low_rotation) || 0) + 1;
+          else if (r.flow_persistence === "持續流出" || r.rotation_phase === "高位退潮") entry.outflow_or_fade = (Number(entry.outflow_or_fade) || 0) + 1;
+          if (Number.isFinite(Number(r.ccass_5d))) entry.sum_ccass_5d = (Number(entry.sum_ccass_5d) || 0) + Number(r.ccass_5d);
+          if (Number.isFinite(Number(r.north_5d))) entry.sum_north_5d = (Number(entry.sum_north_5d) || 0) + Number(r.north_5d);
+        }
+      }
+      return Array.from(map.values());
+    }
+
     function attachTransitionCounts(sectorsSummary, rows) {
       const posCounts = {};
       for (const r of rows || []) {
@@ -236,8 +306,8 @@
       return (sectorsSummary || []).map((s) => {
         const sec = s.sector || "未分類";
         const st = posCounts[sec] || { pos: 0, total: Number(s.total) || 0 };
-        const total = Number(s.total) || st.total || 0;
-        return { ...s, pos5d_count: st.pos, pos5d_total: total };
+        const total = Math.max(Number(s.total) || 0, st.total || 0);
+        return { ...s, total, pos5d_count: st.pos, pos5d_total: total };
       });
     }
 
@@ -249,7 +319,8 @@
 
       sel.innerHTML = `<option value="ALL">所有板塊</option>` +
         sectorRows.map((s) => `<option value="${s.sector}">${s.sector}</option>`).join("");
-      sel.value = prevSector;
+      sel.value = Array.from(sel.options).some((o) => o.value === prevSector) ? prevSector : "ALL";
+      selectedSector = sel.value;
 
       tbody.innerHTML = sorted.map((s) => `
         <tr onclick="pickSector('${String(s.sector).replace(/'/g, "\\'")}')" style="cursor:pointer">
@@ -315,15 +386,22 @@
           const res = await fetch(`${u}?t=${Date.now()}`, { cache: "no-store" });
           if (!res.ok) continue;
           const data = await res.json();
-          allRows = data.rows || [];
-          sectorRows = attachTransitionCounts(data.sectors_summary || [], allRows);
+          allRows = mergeExtraStocks(data.rows || []);
+          const baseSectors = rebuildSectorsWithExtras(data.sectors_summary || [], allRows);
+          sectorRows = attachTransitionCounts(baseSectors, allRows);
           document.getElementById("updatedAt").textContent = `更新時間：${data.updated_at || "-"}`;
           renderSectors();
           renderStocks();
           return;
         } catch (_) {}
       }
-      document.getElementById("updatedAt").textContent = "載入失敗：找不到 fundflow_5_20_50.json";
+      // 找不到 JSON 時仍顯示預設加入的 01339，方便離線預覽
+      allRows = mergeExtraStocks([]);
+      const baseSectors = rebuildSectorsWithExtras([], allRows);
+      sectorRows = attachTransitionCounts(baseSectors, allRows);
+      document.getElementById("updatedAt").textContent = "載入失敗：找不到 fundflow_5_20_50.json（已顯示手動加入之 01339）";
+      renderSectors();
+      renderStocks();
     }
 
     document.querySelectorAll("th.sortable").forEach((th) => {
