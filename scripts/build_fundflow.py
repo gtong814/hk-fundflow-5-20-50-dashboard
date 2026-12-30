@@ -68,6 +68,7 @@ RAW_WATCHLIST = [
     ("01810", "小米集團-W", "跨界生態"), ("02015", "理想汽車-W", "跨界生態"),
     ("00175", "吉利汽車", "跨界生態"), ("01211", "比亞迪股份", "跨界生態"),
     ("00697", "首程控股", "跨界生態"), ("00992", "聯想集團", "跨界生態"),
+    ("01339", "中國人民保險集團", "內險"),
 ]
 
 
@@ -475,13 +476,16 @@ def main():
             if d_clean > latest_date:
                 latest_date = d_clean
 
+        lj_north = to_millions(lj.get("southNet"))
+        lj_inst = to_millions(lj.get("instNet"))
+
         if n_pair is not None or c_pair is not None:
             matched_pairs += 1
-            n5 = n_pair
-            c5 = c_pair if c_pair is not None else to_millions(lj.get("instNet"))
+            n5 = n_pair if n_pair is not None else lj_north
+            c5 = c_pair if c_pair is not None else lj_inst
         else:
-            n5 = to_millions(lj.get("southNet"))
-            c5 = to_millions(lj.get("instNet")) if lj.get("instNet") is not None else n5
+            n5 = lj_north
+            c5 = lj_inst if lj_inst is not None else n5
 
         hw = history_windows.get(code, {})
         n20 = shares_to_millions(hw.get("north_20d_sh"), px)
